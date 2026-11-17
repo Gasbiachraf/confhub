@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
+import ConferenceEditorLayout from '@/layouts/conference-editor-layout';
 import ConferenceLayout from '@/layouts/conference-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
@@ -15,6 +16,8 @@ void createInertiaApp({
         switch (true) {
             case name === 'welcome':
                 return null;
+            case name.startsWith('admin/editor/'):
+                return [AppLayout, ConferenceEditorLayout];
             case name.startsWith('conference/'):
                 return ConferenceLayout;
             case name.startsWith('auth/'):

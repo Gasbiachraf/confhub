@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\ConferenceSiteController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Middleware\ResolveConference;
+use App\Http\Middleware\UseLocale;
 use App\Models\Conference;
 use App\Rules\AvailableSlug;
 use App\Support\ConferencePresenter;
@@ -23,10 +25,13 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)
+        ->middleware(UseLocale::class.':fr')
+        ->name('dashboard');
 });
 
 require __DIR__.'/settings.php';
+require __DIR__.'/admin.php';
 
 /*
 | Public conference sites. Keep this group last: its two slugs match any
