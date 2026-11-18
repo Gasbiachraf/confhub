@@ -10,6 +10,7 @@ use App\Models\Monument;
 use App\Models\ProgrammeSession;
 use App\Models\Topic;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Builds the props sent to the public conference pages.
@@ -35,7 +36,7 @@ class ConferencePresenter
             'path' => $conference->path(),
             'published' => $conference->isPublished(),
             'accentColor' => $conference->accent_color,
-            'coverImage' => $conference->cover_image_path,
+            'coverImage' => self::imageUrl($conference->cover_image_path),
             'locale' => $locale,
             'locales' => $conference->locales,
             'direction' => $locale === 'ar' ? 'rtl' : 'ltr',
@@ -45,6 +46,7 @@ class ConferencePresenter
             'city' => $conference->translate('city_name'),
             'startsOn' => $conference->starts_on->toDateString(),
             'endsOn' => $conference->ends_on->toDateString(),
+            'submissionsOpen' => $conference->acceptsSubmissions(),
             'establishment' => [
                 'name' => $conference->establishment->name,
                 'website' => $conference->establishment->website,
@@ -129,6 +131,16 @@ class ConferencePresenter
             ->values();
     }
 
+    /** Public URL of an uploaded image; external URLs are kept as they are. */
+    public static function imageUrl(?string $path): ?string
+    {
+        if ($path === null || str_starts_with($path, 'http')) {
+            return $path;
+        }
+
+        return Storage::disk('public')->url($path);
+    }
+
     /** @return Collection<int, array<string, mixed>> */
     public static function monuments(Conference $conference): Collection
     {
@@ -136,7 +148,7 @@ class ConferencePresenter
             'id' => $monument->id,
             'name' => $monument->translate('name'),
             'description' => $monument->translate('description'),
-            'image' => $monument->image_path,
+            'image' => self::imageUrl($monument->image_path),
         ]);
     }
 }

@@ -51,7 +51,7 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
         await register(name);
     };
 
-    const handleCancel = () => {
+    const handleAnnuler = () => {
         setShowForm(false);
         setName('');
     };
@@ -59,7 +59,7 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
     if (!isSupported) {
         return (
             <div className="text-sm text-muted-foreground">
-                Passkeys are not supported in this browser.
+                Ce navigateur ne prend pas en charge les clés d’accès.
             </div>
         );
     }
@@ -67,7 +67,7 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
     if (!showForm) {
         return (
             <Button variant="outline" onClick={() => setShowForm(true)}>
-                Add passkey
+                Ajouter une clé d’accès
             </Button>
         );
     }
@@ -78,7 +78,7 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
             className="space-y-4 rounded-lg border border-border bg-muted/50 p-4"
         >
             <div className="grid gap-2">
-                <Label htmlFor="passkey-name">Passkey name</Label>
+                <Label htmlFor="passkey-name">Nom de la clé</Label>
                 <Input
                     id="passkey-name"
                     type="text"
@@ -89,7 +89,8 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
                     autoFocus
                 />
                 <p className="text-xs text-muted-foreground">
-                    A name helps you identify this passkey later.
+                    Un nom pour la reconnaître plus tard, par exemple «
+                    Téléphone ».
                 </p>
             </div>
 
@@ -97,10 +98,10 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
 
             <div className="flex gap-2">
                 <Button type="submit" disabled={isLoading || !name.trim()}>
-                    {isLoading ? 'Registering...' : 'Register passkey'}
+                    {isLoading ? 'Enregistrement…' : 'Enregistrer la clé'}
                 </Button>
-                <Button type="button" variant="ghost" onClick={handleCancel}>
-                    Cancel
+                <Button type="button" variant="ghost" onClick={handleAnnuler}>
+                    Annuler
                 </Button>
             </div>
         </form>

@@ -2,6 +2,7 @@
 
 namespace App\Support\Admin;
 
+use App\Enums\SubmissionStatus;
 use App\Models\Conference;
 use Illuminate\Database\Eloquent\Model;
 
@@ -33,6 +34,10 @@ class EditorData
             'establishment' => $conference->establishment->name,
             'checklist' => $checklist,
             'canPublish' => PublicationChecklist::canPublish($checklist),
+            // Papers still waiting for a decision, for the navigation badge.
+            'openSubmissions' => $conference->submissions()
+                ->whereIn('status', [SubmissionStatus::Submitted, SubmissionStatus::UnderReview])
+                ->count(),
         ];
     }
 

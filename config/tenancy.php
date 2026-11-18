@@ -13,9 +13,9 @@ return [
     */
     'reserved_slugs' => [
         'admin', 'api', 'app', 'assets', 'build', 'confirm-password', 'dashboard',
-        'email', 'forgot-password', 'login', 'logout', 'passkeys', 'register',
-        'reset-password', 'settings', 'storage', 'two-factor-challenge', 'up',
-        'user', 'verify-email', 'well-known',
+        'email', 'files', 'forgot-password', 'invitations', 'login', 'logout',
+        'passkeys', 'register', 'reset-password', 'reviews', 'settings', 'storage',
+        'two-factor-challenge', 'up', 'user', 'verify-email', 'well-known',
     ],
 
 ];

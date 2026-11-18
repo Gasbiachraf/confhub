@@ -42,6 +42,37 @@ export default function ConferenceLayout({
         current: currentPath === conference.path + section.slug,
     }));
 
+    const signedIn = Boolean(
+        (usePage().props.auth as { user: unknown } | undefined)?.user,
+    );
+    const authorLinks = (
+        <>
+            {signedIn && (
+                <Link
+                    href={`${conference.path}/submissions`}
+                    onClick={() => setMenuOpen(false)}
+                    aria-current={
+                        currentPath.startsWith(`${conference.path}/submissions`)
+                            ? 'page'
+                            : undefined
+                    }
+                    className="c-focus rounded-md px-3 py-2 text-sm text-c-muted hover:text-c-ink aria-[current=page]:font-semibold aria-[current=page]:text-c-accent-text"
+                >
+                    {t('nav.mySubmissions')}
+                </Link>
+            )}
+            {conference.submissionsOpen && (
+                <Link
+                    href={`${conference.path}/submit`}
+                    onClick={() => setMenuOpen(false)}
+                    className="c-button c-focus min-h-9 px-4 text-sm"
+                >
+                    {t('nav.submit')}
+                </Link>
+            )}
+        </>
+    );
+
     const languages = conference.locales.length > 1 && (
         <ul className="flex flex-wrap gap-1" aria-label={t('nav.language')}>
             {conference.locales.map((locale) => (
@@ -94,7 +125,7 @@ export default function ConferenceLayout({
                         {conference.acronym}
                     </Link>
 
-                    <nav className="ms-auto hidden md:block">
+                    <nav className="ms-auto hidden lg:block">
                         <ul className="flex items-center gap-1">
                             {links.map((link) => (
                                 <li key={link.href}>
@@ -117,13 +148,17 @@ export default function ConferenceLayout({
                         </ul>
                     </nav>
 
-                    <div className="hidden md:block">{languages}</div>
+                    <div className="hidden items-center gap-1 lg:flex">
+                        {authorLinks}
+                    </div>
+
+                    <div className="hidden lg:block">{languages}</div>
 
                     <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
                         <SheetTrigger asChild>
                             <button
                                 type="button"
-                                className="c-focus ms-auto flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium md:hidden"
+                                className="c-focus ms-auto flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium lg:hidden"
                             >
                                 <Menu className="size-5" aria-hidden="true" />
                                 {t('nav.menu')}
@@ -172,6 +207,9 @@ export default function ConferenceLayout({
                                     ))}
                                 </ul>
                             </nav>
+                            <div className="flex flex-wrap items-center gap-2 px-4 pt-2">
+                                {authorLinks}
+                            </div>
                             <div className="mt-auto px-4 pb-6">{languages}</div>
                         </SheetContent>
                     </Sheet>

@@ -17,6 +17,7 @@ export type ConferenceSummary = {
     city: string | null;
     startsOn: string;
     endsOn: string;
+    submissionsOpen: boolean;
     establishment: { name: string; website: string | null };
 };
 

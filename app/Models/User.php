@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\ConferenceRole;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -44,6 +46,39 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function establishments(): BelongsToMany
     {
         return $this->belongsToMany(Establishment::class)->withPivot('role')->withTimestamps();
+    }
+
+    /**
+     * Conferences on whose reading committee the user sits.
+     *
+     * @return BelongsToMany<Conference, $this>
+     */
+    public function reviewingConferences(): BelongsToMany
+    {
+        return $this->belongsToMany(Conference::class)
+            ->withPivot('role')
+            ->withTimestamps()
+            ->wherePivot('role', ConferenceRole::Reviewer->value);
+    }
+
+    /**
+     * Papers this account submitted.
+     *
+     * @return HasMany<Submission, $this>
+     */
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(Submission::class);
+    }
+
+    /**
+     * Review assignments given to this account.
+     *
+     * @return HasMany<Review, $this>
+     */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
     }
 
     /**

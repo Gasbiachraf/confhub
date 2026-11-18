@@ -24,7 +24,9 @@ export type EditorSection =
     | 'committees'
     | 'programme'
     | 'city'
-    | 'publication';
+    | 'publication'
+    | 'submissions'
+    | 'reviewers';
 
 export type EditorSummary = {
     id: number;
@@ -39,6 +41,8 @@ export type EditorSummary = {
     establishment: string;
     checklist: ChecklistItem[];
     canPublish: boolean;
+    /** Papers waiting for a decision. */
+    openSubmissions: number;
 };
 
 /** Validation errors keyed by dotted path, e.g. "topics.0.name.fr". */

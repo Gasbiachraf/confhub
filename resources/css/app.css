@@ -204,6 +204,86 @@
     text-decoration-thickness: 2px;
 }
 
+/*
+| Form controls of the conference sites (submission form). In the components
+| layer, so utilities such as w-fit still override them.
+*/
+@theme inline {
+    --color-c-danger: var(--c-danger);
+}
+
+.conference-site {
+    --c-danger: #b42318;
+}
+
+.dark .conference-site {
+    --c-danger: #ff8a80;
+}
+
+@layer components {
+    .conference-site .c-input {
+        display: block;
+        width: 100%;
+        min-height: 2.75rem;
+        border: 1px solid var(--c-line);
+        border-radius: 0.5rem;
+        background: var(--c-surface);
+        color: var(--c-ink);
+        padding: 0.5rem 0.75rem;
+        font-size: 1rem;
+    }
+
+    .conference-site .c-input:focus-visible {
+        outline: 2px solid var(--c-accent-text);
+        outline-offset: 1px;
+        border-color: var(--c-accent-text);
+    }
+
+    .conference-site .c-input[aria-invalid='true'] {
+        border-color: var(--c-danger);
+    }
+
+    .conference-site .c-button {
+        display: inline-flex;
+        min-height: 2.75rem;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        border-radius: 999px;
+        padding: 0.5rem 1.25rem;
+        font-weight: 600;
+        background: var(--c-accent);
+        color: var(--c-on-accent);
+    }
+
+    .conference-site .c-button:hover {
+        filter: brightness(1.08);
+    }
+
+    .conference-site .c-button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .conference-site .c-button-quiet {
+        display: inline-flex;
+        min-height: 2.75rem;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        border-radius: 999px;
+        border: 1px solid var(--c-line);
+        padding: 0.5rem 1.25rem;
+        font-weight: 500;
+        background: var(--c-surface);
+        color: var(--c-ink);
+    }
+
+    .conference-site .c-button-quiet:hover {
+        border-color: var(--c-muted);
+    }
+}
+
 @media (prefers-reduced-motion: no-preference) {
     html:has(.conference-site) {
         scroll-behavior: smooth;

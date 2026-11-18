@@ -1,7 +1,9 @@
 import { Head, useForm } from '@inertiajs/react';
 import GeneralController from '@/actions/App/Http/Controllers/Admin/Editor/GeneralController';
+import ImagesController from '@/actions/App/Http/Controllers/Admin/Editor/ImagesController';
 import EditorForm from '@/components/admin/editor-form';
 import { Field, selectClassName, TextField } from '@/components/admin/field';
+import ImageUpload from '@/components/admin/image-upload';
 import TranslatableField from '@/components/admin/translatable-field';
 import InputError from '@/components/input-error';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -30,10 +32,12 @@ function GeneralForm({
     editor,
     initial,
     establishmentSlug,
+    cover,
 }: {
     editor: EditorSummary;
     initial: General;
     establishmentSlug: string;
+    cover: string | null;
 }) {
     const form = useForm<General>(initial);
     const errors = form.errors as FormErrors;
@@ -236,6 +240,19 @@ function GeneralForm({
                     </div>
                 </Field>
             </div>
+
+            <ImageUpload
+                label="Photo de couverture (facultatif)"
+                hint="Affichée en fond de la page d’accueil, teintée de la couleur principale. JPEG, PNG ou WebP, 1 200 pixels de large au moins, 5 Mo au plus."
+                image={cover}
+                uploadUrl={ImagesController.storeCover.url(editor.id)}
+                disabledReason={
+                    form.isDirty
+                        ? 'Enregistrez d’abord vos modifications pour changer la photo.'
+                        : undefined
+                }
+                className="max-w-xl"
+            />
         </EditorForm>
     );
 }
@@ -244,10 +261,12 @@ export default function General({
     editor,
     general,
     establishmentSlug,
+    cover,
 }: {
     editor: EditorSummary;
     general: General;
     establishmentSlug: string;
+    cover: string | null;
 }) {
     return (
         <>
@@ -258,6 +277,7 @@ export default function General({
                 editor={editor}
                 initial={general}
                 establishmentSlug={establishmentSlug}
+                cover={cover}
             />
         </>
     );

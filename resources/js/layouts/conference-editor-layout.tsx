@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, Check, ExternalLink } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import CityController from '@/actions/App/Http/Controllers/Admin/Editor/CityController';
 import CommitteesController from '@/actions/App/Http/Controllers/Admin/Editor/CommitteesController';
@@ -8,6 +9,8 @@ import FeesController from '@/actions/App/Http/Controllers/Admin/Editor/FeesCont
 import GeneralController from '@/actions/App/Http/Controllers/Admin/Editor/GeneralController';
 import ProgrammeController from '@/actions/App/Http/Controllers/Admin/Editor/ProgrammeController';
 import PublicationController from '@/actions/App/Http/Controllers/Admin/Editor/PublicationController';
+import ReviewersController from '@/actions/App/Http/Controllers/Admin/Editor/ReviewersController';
+import SubmissionsController from '@/actions/App/Http/Controllers/Admin/Editor/SubmissionsController';
 import TopicsController from '@/actions/App/Http/Controllers/Admin/Editor/TopicsController';
 import { Button } from '@/components/ui/button';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -15,11 +18,27 @@ import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import type { EditorSection, EditorSummary } from '@/types/admin';
 
-const sections: {
+type Section = {
     key: EditorSection;
     label: string;
     url: (id: number) => string;
-}[] = [
+};
+
+/** The call for papers, after the site sections. */
+const reviewSections: Section[] = [
+    {
+        key: 'submissions',
+        label: 'Soumissions',
+        url: (id) => SubmissionsController.index.url(id),
+    },
+    {
+        key: 'reviewers',
+        label: 'Comité de lecture',
+        url: ReviewersController.edit.url,
+    },
+];
+
+const sections: Section[] = [
     { key: 'general', label: 'Général', url: GeneralController.edit.url },
     { key: 'dates', label: 'Dates', url: DatesController.edit.url },
     { key: 'topics', label: 'Thèmes', url: TopicsController.edit.url },
@@ -68,6 +87,23 @@ export default function ConferenceEditorLayout({
 }) {
     const { editor } = usePage<{ editor: EditorSummary }>().props;
     const { isCurrentUrl } = useCurrentUrl();
+    const currentPath = usePage().url.split('?')[0];
+    const navList = useRef<HTMLUListElement>(null);
+
+    // On phones the sections scroll sideways: keep the current one in view.
+    useEffect(() => {
+        const list = navList.current;
+        const current = list?.querySelector<HTMLElement>(
+            '[aria-current="page"]',
+        );
+
+        if (list && current && list.scrollWidth > list.clientWidth) {
+            const item = current.getBoundingClientRect();
+            const box = list.getBoundingClientRect();
+            list.scrollLeft +=
+                item.left - box.left - (box.width - item.width) / 2;
+        }
+    }, [currentPath]);
 
     return (
         <div className="px-4 py-6 lg:px-6">
@@ -111,7 +147,16 @@ export default function ConferenceEditorLayout({
                     aria-label="Sections de la conférence"
                     className="-mx-4 border-b px-4 lg:mx-0 lg:w-48 lg:shrink-0 lg:border-0 lg:px-0"
                 >
-                    <ul className="flex gap-1 overflow-x-auto pb-2 lg:flex-col lg:pb-0">
+                    <ul
+                        ref={navList}
+                        className="flex gap-1 overflow-x-auto pb-2 lg:flex-col lg:pb-0"
+                    >
+                        <li
+                            aria-hidden="true"
+                            className="hidden px-3 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase lg:block"
+                        >
+                            Site
+                        </li>
                         {sections.map((section) => {
                             const href = section.url(editor.id);
                             const current = isCurrentUrl(href);
@@ -155,6 +200,54 @@ export default function ConferenceEditorLayout({
                                                 aria-label="requis pour publier"
                                             />
                                         )}
+                                    </Link>
+                                </li>
+                            );
+                        })}
+                        <li
+                            aria-hidden="true"
+                            className="mx-1 w-px shrink-0 bg-border lg:hidden"
+                        />
+                        <li
+                            aria-hidden="true"
+                            className="hidden px-3 pt-5 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase lg:block"
+                        >
+                            Évaluation
+                        </li>
+                        {reviewSections.map((section) => {
+                            const href = section.url(editor.id);
+                            // Paper pages live under the submissions list.
+                            const current =
+                                currentPath === href ||
+                                currentPath.startsWith(`${href}/`);
+
+                            return (
+                                <li key={section.key} className="shrink-0">
+                                    <Link
+                                        href={href}
+                                        aria-current={
+                                            current ? 'page' : undefined
+                                        }
+                                        className={cn(
+                                            'flex h-9 items-center gap-2 rounded-md px-3 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                                            current
+                                                ? 'bg-muted font-medium text-foreground'
+                                                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                                        )}
+                                    >
+                                        <span className="flex-1">
+                                            {section.label}
+                                        </span>
+                                        {section.key === 'submissions' &&
+                                            editor.openSubmissions > 0 && (
+                                                <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums">
+                                                    {editor.openSubmissions}
+                                                    <span className="sr-only">
+                                                        {' '}
+                                                        en attente de décision
+                                                    </span>
+                                                </span>
+                                            )}
                                     </Link>
                                 </li>
                             );

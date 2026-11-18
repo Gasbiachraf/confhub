@@ -7,6 +7,7 @@ use App\Models\Monument;
 use App\Support\Admin\EditorData;
 use App\Support\Admin\ListSync;
 use App\Support\Admin\TranslatableRules;
+use App\Support\ConferencePresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ class CityController extends EditorController
                     'id' => $monument->id,
                     'name' => EditorData::translations($monument, 'name'),
                     'description' => EditorData::translations($monument, 'description'),
+                    'image' => ConferencePresenter::imageUrl($monument->image_path),
                 ]),
             ],
         ]);

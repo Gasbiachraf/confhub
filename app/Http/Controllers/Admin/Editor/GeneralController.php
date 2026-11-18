@@ -6,6 +6,7 @@ use App\Models\Conference;
 use App\Rules\AvailableSlug;
 use App\Support\Admin\EditorData;
 use App\Support\Admin\TranslatableRules;
+use App\Support\ConferencePresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -29,6 +30,7 @@ class GeneralController extends EditorController
                 'venue' => EditorData::translations($conference, 'venue'),
             ],
             'establishmentSlug' => $conference->establishment->slug,
+            'cover' => ConferencePresenter::imageUrl($conference->cover_image_path),
         ]);
     }
 

@@ -6,10 +6,14 @@ use App\Enums\CommitteeType;
 use App\Enums\ConferenceStatus;
 use App\Enums\EstablishmentRole;
 use App\Enums\FeeCategory;
+use App\Enums\Recommendation;
 use App\Enums\SessionType;
+use App\Enums\SubmissionStatus;
+use App\Models\Conference;
 use App\Models\Establishment;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * One fictional conference with realistic content, used to design and demo
@@ -197,5 +201,107 @@ class DemoConferenceSeeder extends Seeder
                 'position' => $position,
             ]);
         }
+
+        $this->seedCallForPapers($conference);
+    }
+
+    /**
+     * Two reviewers, one author and four papers, one at each stage of the
+     * cycle. Every account's password is "password".
+     */
+    private function seedCallForPapers(Conference $conference): void
+    {
+        $reviewers = [
+            User::factory()->create(['name' => 'Karim Benali (démo)', 'email' => 'reviewer@example.com']),
+            User::factory()->create(['name' => 'Nadia Alaoui (démo)', 'email' => 'reviewer2@example.com']),
+        ];
+
+        foreach ($reviewers as $reviewer) {
+            $conference->addReviewer($reviewer);
+        }
+
+        $author = User::factory()->create(['name' => 'Youssef Amrani (démo)', 'email' => 'author@example.com']);
+        $topics = $conference->topics()->pluck('id');
+
+        $papers = [
+            ['Prévision de la demande électrique par réseaux récurrents', SubmissionStatus::Submitted, []],
+            ['Optimisation de tournées de livraison sous contraintes de temps', SubmissionStatus::UnderReview, [
+                [0, 4, Recommendation::Accept, 'Problème bien posé et résultats convaincants. La comparaison avec les heuristiques classiques gagnerait à inclure un jeu de données public.'],
+                [1, null, null, null],
+            ]],
+            ['Jumeau numérique d’une ligne de production textile', SubmissionStatus::Accepted, [
+                [0, 5, Recommendation::Accept, 'Contribution originale et bien validée sur un cas industriel réel. Quelques coquilles à corriger.'],
+                [1, 4, Recommendation::Accept, 'Article clair. Préciser la fréquence de synchronisation du jumeau avec les capteurs.'],
+            ]],
+            ['Une méthode de classification de textes en darija', SubmissionStatus::Rejected, [
+                [0, 2, Recommendation::Reject, 'Le corpus est trop petit pour soutenir les conclusions, et la méthode n’est pas comparée à l’état de l’art.'],
+                [1, 2, Recommendation::Reject, 'Sujet intéressant mais protocole expérimental insuffisamment décrit.'],
+            ]],
+        ];
+
+        foreach ($papers as $index => [$title, $status, $reviews]) {
+            $path = "submissions/{$conference->id}/demo-".($index + 1).'.pdf';
+            Storage::disk('local')->put($path, $this->pdf($title));
+
+            $submission = $conference->submissions()->create([
+                'user_id' => $author->id,
+                'topic_id' => $topics[$index % $topics->count()],
+                'number' => $index + 1,
+                'title' => $title,
+                'abstract' => 'Résumé de démonstration. Cet article fictif sert à montrer le cycle de soumission : enregistrement, évaluation par deux membres du comité de lecture, puis décision du comité d’organisation.',
+                'keywords' => 'démonstration, cycle de soumission',
+                'authors' => [
+                    ['name' => $author->name, 'email' => $author->email, 'affiliation' => 'Université de démonstration'],
+                    ['name' => 'Salma Idrissi (démo)', 'email' => 'salma.idrissi@example.com', 'affiliation' => 'École de démonstration'],
+                ],
+                'status' => $status,
+                'locale' => 'fr',
+                'file_path' => $path,
+                'decided_at' => $status->isDecided() ? now() : null,
+                'decision_message' => $status === SubmissionStatus::Accepted ? 'Merci de tenir compte des remarques des évaluateurs dans la version finale.' : null,
+            ]);
+
+            foreach ($reviews as [$reviewer, $score, $recommendation, $comments]) {
+                $submission->reviews()->create([
+                    'user_id' => $reviewers[$reviewer]->id,
+                    'due_on' => '2027-03-01',
+                    'score' => $score,
+                    'recommendation' => $recommendation,
+                    'comments' => $comments,
+                    'submitted_at' => $score ? now() : null,
+                ]);
+            }
+        }
+    }
+
+    /** A one-page PDF showing the paper's title, so downloads open. */
+    private function pdf(string $title): string
+    {
+        $text = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], iconv('UTF-8', 'Windows-1252//TRANSLIT', $title) ?: 'Demo');
+        $stream = "BT /F1 16 Tf 60 760 Td ({$text}) Tj 0 -30 Td /F1 11 Tf (Article de demonstration - CIMSA 2027) Tj ET";
+        $objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            '<< /Length '.strlen($stream)." >>\nstream\n{$stream}\nendstream",
+            '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+        ];
+
+        $pdf = "%PDF-1.4\n";
+        $offsets = [];
+
+        foreach ($objects as $number => $object) {
+            $offsets[] = strlen($pdf);
+            $pdf .= ($number + 1)." 0 obj\n{$object}\nendobj\n";
+        }
+
+        $xref = strlen($pdf);
+        $pdf .= 'xref'."\n0 ".(count($objects) + 1)."\n0000000000 65535 f \n";
+
+        foreach ($offsets as $offset) {
+            $pdf .= sprintf("%010d 00000 n \n", $offset);
+        }
+
+        return $pdf.'trailer << /Size '.(count($objects) + 1)." /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF\n";
     }
 }

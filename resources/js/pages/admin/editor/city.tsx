@@ -1,7 +1,9 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import CityController from '@/actions/App/Http/Controllers/Admin/Editor/CityController';
+import ImagesController from '@/actions/App/Http/Controllers/Admin/Editor/ImagesController';
 import EditorForm from '@/components/admin/editor-form';
+import ImageUpload from '@/components/admin/image-upload';
 import ListRow from '@/components/admin/list-row';
 import TranslatableField from '@/components/admin/translatable-field';
 import { Button } from '@/components/ui/button';
@@ -13,6 +15,8 @@ type Monument = {
     id: number | null;
     name: Translations;
     description: Translations;
+    /** Read-only here: photos are uploaded on their own. */
+    image: string | null;
 };
 type CityData = {
     city_name: Translations;
@@ -131,6 +135,30 @@ function CityForm({
                                     }
                                     errorKey={`monuments.${index}.description`}
                                 />
+                                <ImageUpload
+                                    label="Photo"
+                                    aspect="aspect-[3/2]"
+                                    className="max-w-sm"
+                                    hint="JPEG, PNG ou WebP, 600 pixels de large au moins."
+                                    image={monument.image}
+                                    uploadUrl={
+                                        monument.id
+                                            ? ImagesController.storeMonument.url(
+                                                  {
+                                                      conference: editor.id,
+                                                      monument: monument.id,
+                                                  },
+                                              )
+                                            : ''
+                                    }
+                                    disabledReason={
+                                        monument.id === null
+                                            ? 'Enregistrez ce lieu pour pouvoir ajouter sa photo.'
+                                            : form.isDirty
+                                              ? 'Enregistrez d’abord vos modifications pour changer la photo.'
+                                              : undefined
+                                    }
+                                />
                             </ListRow>
                         ))}
                     </ol>
@@ -147,6 +175,7 @@ function CityForm({
                                 id: null,
                                 name: {},
                                 description: {},
+                                image: null,
                             },
                         ])
                     }

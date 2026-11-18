@@ -3,13 +3,16 @@
 namespace App\Models;
 
 use App\Casts\Translatable;
+use App\Enums\ConferenceRole;
 use App\Enums\ConferenceStatus;
+use App\Enums\ReviewMode;
 use App\Models\Concerns\HasTranslations;
 use Database\Factories\ConferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
@@ -18,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'starts_on', 'ends_on', 'submission_deadline', 'notification_date', 'final_version_deadline',
     'venue', 'city_name', 'city_description',
     'accent_color', 'cover_image_path', 'currency', 'contact_email',
+    'review_mode',
 ])]
 class Conference extends Model
 {
@@ -34,6 +38,7 @@ class Conference extends Model
             'city_name' => Translatable::class,
             'city_description' => Translatable::class,
             'status' => ConferenceStatus::class,
+            'review_mode' => ReviewMode::class,
             'locales' => 'array',
             'starts_on' => 'date',
             'ends_on' => 'date',
@@ -88,5 +93,50 @@ class Conference extends Model
     public function monuments(): HasMany
     {
         return $this->hasMany(Monument::class)->orderBy('position');
+    }
+
+    /** @return HasMany<Submission, $this> */
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(Submission::class);
+    }
+
+    /**
+     * Members of the reading committee, the only users papers can be
+     * assigned to.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function reviewers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class)
+            ->withPivot('role')
+            ->withTimestamps()
+            ->wherePivot('role', ConferenceRole::Reviewer->value);
+    }
+
+    /** @return HasMany<ConferenceInvitation, $this> */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(ConferenceInvitation::class);
+    }
+
+    public function addReviewer(User $user): void
+    {
+        $this->reviewers()->syncWithoutDetaching([$user->id => ['role' => ConferenceRole::Reviewer->value]]);
+    }
+
+    public function hasReviewer(User $user): bool
+    {
+        return $this->reviewers()->whereKey($user->id)->exists();
+    }
+
+    /**
+     * New papers are accepted from publication until the end of the
+     * submission deadline day.
+     */
+    public function acceptsSubmissions(): bool
+    {
+        return $this->isPublished() && today()->lte($this->submission_deadline);
     }
 }

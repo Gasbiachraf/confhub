@@ -40,6 +40,8 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
+                // Shows "Mes évaluations" in the sidebar only to reviewers.
+                'isReviewer' => fn () => (bool) $request->user()?->reviewingConferences()->exists(),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

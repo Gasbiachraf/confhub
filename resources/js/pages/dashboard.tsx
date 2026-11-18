@@ -1,14 +1,19 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CalendarDays, ExternalLink, Plus } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, ExternalLink, Plus } from 'lucide-react';
 import { useState } from 'react';
 import ConferenceController from '@/actions/App/Http/Controllers/Admin/ConferenceController';
 import GeneralController from '@/actions/App/Http/Controllers/Admin/Editor/GeneralController';
 import EstablishmentController from '@/actions/App/Http/Controllers/Admin/EstablishmentController';
+import ReviewController from '@/actions/App/Http/Controllers/Reviews/ReviewController';
 import { TextField } from '@/components/admin/field';
+import { SubmissionStatusBadge } from '@/components/submission-status';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/layouts/conference-editor-layout';
-import { slugify } from '@/lib/admin';
+import { formatAdminDay, slugify } from '@/lib/admin';
+import { daysUntil } from '@/lib/conference';
 import { dashboard } from '@/routes';
+import { index as reviewsIndex } from '@/routes/reviews';
+import type { SubmissionStatus } from '@/types/submissions';
 
 type DashboardConference = {
     id: number;
@@ -20,6 +25,22 @@ type DashboardConference = {
     endsOn: string;
     updatedAt: string | null;
     missing: number;
+};
+
+type PendingReview = {
+    id: number;
+    dueOn: string;
+    title: string;
+    conference: string;
+};
+
+type MySubmission = {
+    id: number;
+    number: number;
+    title: string;
+    status: SubmissionStatus;
+    conference: string;
+    url: string;
 };
 
 type DashboardEstablishment = {
@@ -38,15 +59,28 @@ function dateRange(from: string, to: string): string {
     }).formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
 }
 
-function CreateEstablishment() {
+function CreateEstablishment({ compact = false }: { compact?: boolean }) {
     const form = useForm({ name: '', slug: '', city: '' });
     const [slugTouched, setSlugTouched] = useState(false);
+    const Heading = compact ? 'h2' : 'h1';
 
     return (
-        <section className="mx-auto w-full max-w-xl px-4 py-10">
-            <h1 className="text-2xl font-semibold tracking-tight">
+        <section
+            className={
+                compact
+                    ? 'w-full max-w-xl rounded-lg border p-5'
+                    : 'mx-auto w-full max-w-xl px-4 py-10'
+            }
+        >
+            <Heading
+                className={
+                    compact
+                        ? 'text-lg font-semibold'
+                        : 'text-2xl font-semibold tracking-tight'
+                }
+            >
                 Créez votre établissement
-            </h1>
+            </Heading>
             <p className="mt-2 text-muted-foreground">
                 Université, école ou laboratoire : c’est l’espace qui regroupe
                 vos conférences. Vous pourrez inviter votre équipe ensuite.
@@ -164,12 +198,127 @@ function ConferenceRow({ conference }: { conference: DashboardConference }) {
     );
 }
 
+function OrganiseCard() {
+    const [open, setOpen] = useState(false);
+
+    return open ? (
+        <CreateEstablishment compact />
+    ) : (
+        <div className="flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-5">
+            <p className="text-muted-foreground">
+                Vous organisez une conférence ? Créez l’espace de votre
+                établissement.
+            </p>
+            <Button variant="outline" onClick={() => setOpen(true)}>
+                <Plus className="size-4" aria-hidden="true" />
+                Créer un établissement
+            </Button>
+        </div>
+    );
+}
+
+function PendingReviews({ reviews }: { reviews: PendingReview[] }) {
+    return (
+        <section aria-labelledby="pending-reviews" className="max-w-4xl">
+            <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
+                <h2 id="pending-reviews" className="text-lg font-semibold">
+                    Évaluations à rendre
+                </h2>
+                <Link
+                    href={reviewsIndex()}
+                    className="text-sm font-medium underline underline-offset-4"
+                >
+                    Toutes mes évaluations
+                </Link>
+            </div>
+            <ul className="divide-y rounded-lg border">
+                {reviews.map((review) => {
+                    const late = daysUntil(review.dueOn) < 0;
+
+                    return (
+                        <li key={review.id}>
+                            <Link
+                                href={ReviewController.show.url(review.id)}
+                                className="flex items-center gap-4 p-4 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >
+                                <ClipboardCheck
+                                    className="size-5 shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate font-medium">
+                                        {review.title}
+                                    </span>
+                                    <span
+                                        className={
+                                            late
+                                                ? 'text-sm font-medium text-rose-700 dark:text-rose-400'
+                                                : 'text-sm text-muted-foreground'
+                                        }
+                                    >
+                                        {review.conference} ·{' '}
+                                        {late
+                                            ? 'en retard, attendue le '
+                                            : 'avant le '}
+                                        {formatAdminDay(review.dueOn)}
+                                    </span>
+                                </span>
+                            </Link>
+                        </li>
+                    );
+                })}
+            </ul>
+        </section>
+    );
+}
+
+function MySubmissions({ submissions }: { submissions: MySubmission[] }) {
+    return (
+        <section aria-labelledby="my-papers" className="max-w-4xl">
+            <h2 id="my-papers" className="mb-2 text-lg font-semibold">
+                Mes articles
+            </h2>
+            <ul className="divide-y rounded-lg border">
+                {submissions.map((submission) => (
+                    <li key={submission.id}>
+                        <Link
+                            href={submission.url}
+                            className="flex flex-wrap items-center gap-x-4 gap-y-1 p-4 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                            <span className="min-w-0 flex-1">
+                                <span className="text-sm text-muted-foreground">
+                                    {submission.conference} · n°{' '}
+                                    {submission.number}
+                                </span>
+                                <span className="block font-medium">
+                                    {submission.title}
+                                </span>
+                            </span>
+                            <SubmissionStatusBadge status={submission.status} />
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
 export default function Dashboard({
     establishments,
+    pendingReviews,
+    submissions,
 }: {
     establishments: DashboardEstablishment[];
+    pendingReviews: PendingReview[];
+    submissions: MySubmission[];
 }) {
-    if (establishments.length === 0) {
+    // A brand-new account: the only thing to do is organise a conference.
+    // Authors and reviewers arrive with something to see.
+    if (
+        establishments.length === 0 &&
+        pendingReviews.length === 0 &&
+        submissions.length === 0
+    ) {
         return (
             <>
                 <Head title="Bienvenue" />
@@ -180,11 +329,17 @@ export default function Dashboard({
 
     return (
         <>
-            <Head title="Mes conférences" />
+            <Head title="Accueil" />
             <div className="grid gap-10 px-4 py-6 lg:px-6">
                 <h1 className="text-2xl font-semibold tracking-tight">
-                    Mes conférences
+                    Accueil
                 </h1>
+
+                {pendingReviews.length > 0 && (
+                    <PendingReviews reviews={pendingReviews} />
+                )}
+
+                {establishments.length === 0 && <OrganiseCard />}
 
                 {establishments.map((establishment) => (
                     <section
@@ -241,11 +396,15 @@ export default function Dashboard({
                         )}
                     </section>
                 ))}
+
+                {submissions.length > 0 && (
+                    <MySubmissions submissions={submissions} />
+                )}
             </div>
         </>
     );
 }
 
 Dashboard.layout = {
-    breadcrumbs: [{ title: 'Mes conférences', href: dashboard() }],
+    breadcrumbs: [{ title: 'Accueil', href: dashboard() }],
 };

@@ -43,6 +43,14 @@ export default function Home({
             <Head title={conference.acronym} />
 
             <section className="relative overflow-hidden bg-c-accent text-c-on-accent">
+                {/* Tinted by the accent colour, so the text keeps its contrast. */}
+                {conference.coverImage && (
+                    <img
+                        src={conference.coverImage}
+                        alt=""
+                        className="pointer-events-none absolute inset-0 size-full object-cover opacity-25 mix-blend-luminosity"
+                    />
+                )}
                 <Zellige className="pointer-events-none absolute inset-y-0 end-0 h-full w-2/3 [mask-image:linear-gradient(to_left,black,transparent)] opacity-20 sm:w-1/2 rtl:[mask-image:linear-gradient(to_right,black,transparent)]" />
 
                 <div className="relative mx-auto max-w-6xl px-4 pt-14 pb-10 sm:px-6 sm:pt-24 sm:pb-16">
@@ -108,12 +116,26 @@ export default function Home({
                         ) : (
                             <p>{t('home.allPassed')}</p>
                         )}
-                        <Link
-                            href={`${conference.path}/programme`}
-                            className="c-focus-on-accent inline-flex h-11 items-center justify-center rounded-md bg-c-on-accent px-5 font-semibold text-c-accent"
-                        >
-                            {t('home.programmeLink')}
-                        </Link>
+                        <div className="flex flex-col gap-3 sm:flex-row">
+                            {conference.submissionsOpen && (
+                                <Link
+                                    href={`${conference.path}/submit`}
+                                    className="c-focus-on-accent inline-flex h-11 items-center justify-center rounded-md bg-c-on-accent px-5 font-semibold text-c-accent"
+                                >
+                                    {t('nav.submit')}
+                                </Link>
+                            )}
+                            <Link
+                                href={`${conference.path}/programme`}
+                                className={
+                                    conference.submissionsOpen
+                                        ? 'c-focus-on-accent inline-flex h-11 items-center justify-center rounded-md border border-current/40 px-5 font-semibold'
+                                        : 'c-focus-on-accent inline-flex h-11 items-center justify-center rounded-md bg-c-on-accent px-5 font-semibold text-c-accent'
+                                }
+                            >
+                                {t('home.programmeLink')}
+                            </Link>
+                        </div>
                     </div>
                 </div>
             </section>
