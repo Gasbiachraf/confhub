@@ -12,7 +12,8 @@ return [
     | slug may never take one of these values.
     */
     'reserved_slugs' => [
-        'admin', 'api', 'app', 'assets', 'build', 'confirm-password', 'dashboard',
+        'admin', 'api', 'app', 'assets', 'build', 'conferences', 'confirm-password', 'dashboard',
+        'images',
         'email', 'files', 'forgot-password', 'invitations', 'login', 'logout',
         'passkeys', 'register', 'reset-password', 'reviews', 'settings', 'storage',
         'two-factor-challenge', 'up', 'user', 'verify-email', 'well-known',

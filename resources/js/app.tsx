@@ -14,7 +14,9 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
-            case name === 'welcome':
+            // Platform pages wrap themselves in PlatformLayout (the landing
+            // page needs its header over the hero image).
+            case name === 'welcome' || name.startsWith('platform/'):
                 return null;
             case name.startsWith('admin/editor/'):
                 return [AppLayout, ConferenceEditorLayout];

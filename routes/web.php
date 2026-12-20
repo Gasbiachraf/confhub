@@ -4,29 +4,19 @@ use App\Http\Controllers\Conference\SubmissionController;
 use App\Http\Controllers\ConferenceSiteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\PlatformController;
 use App\Http\Controllers\Reviews\ReviewController;
 use App\Http\Controllers\SubmissionFileController;
 use App\Http\Middleware\ResolveConference;
 use App\Http\Middleware\UseLocale;
-use App\Models\Conference;
 use App\Rules\AvailableSlug;
-use App\Support\ConferencePresenter;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
-Route::get('/', function () {
-    // The platform's own pages are in French for now.
-    app()->setLocale('fr');
-
-    return Inertia::render('welcome', [
-        'conferences' => Conference::query()
-            ->where('status', 'published')
-            ->with('establishment')
-            ->orderBy('starts_on')
-            ->get()
-            ->map(fn (Conference $conference) => ConferencePresenter::summary($conference)),
-    ]);
-})->name('home');
+// The platform's own public pages, in French for now.
+Route::middleware(UseLocale::class.':fr')->controller(PlatformController::class)->group(function () {
+    Route::get('/', 'home')->name('home');
+    Route::get('conferences', 'conferences')->name('conferences.index');
+});
 
 Route::middleware(['auth', 'verified', UseLocale::class.':fr'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');

@@ -96,7 +96,7 @@ test('drafts are not listed on the platform home page', function () {
     Conference::factory()->create();
     Conference::factory()->draft()->create();
 
-    $this->get('/')->assertInertia(fn (Assert $page) => $page->has('conferences', 1));
+    $this->get('/')->assertInertia(fn (Assert $page) => $page->has('upcoming', 1));
 });
 
 test('content is served in the requested locale and falls back to the default', function () {
@@ -146,6 +146,7 @@ test('reserved and malformed slugs are rejected', function (string $slug, bool $
     ['login', false],
     ['settings', false],
     ['dashboard', false],
+    ['conferences', false],
     ['Fst-Tanger', false],
     ['fst--tanger', false],
     ['-fst', false],
