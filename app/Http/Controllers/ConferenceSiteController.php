@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Support\ConferencePresenter;
+use App\Support\FeeCalculator;
+use App\Support\PrivateFile;
 use App\Tenancy\Tenant;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The public site of one conference. Every query goes through the
@@ -24,7 +27,38 @@ class ConferenceSiteController extends Controller
             'keyDates' => ConferencePresenter::keyDates($conference),
             'topics' => ConferencePresenter::topics($conference),
             'fees' => ConferencePresenter::fees($conference),
+            'late' => FeeCalculator::isLate($conference),
+            'speakers' => ConferencePresenter::speakers($conference),
+            'specialSessions' => ConferencePresenter::specialSessions($conference),
+            'partners' => ConferencePresenter::partners($conference),
         ]);
+    }
+
+    public function speakers(): Response
+    {
+        return Inertia::render('conference/speakers', [
+            'speakers' => ConferencePresenter::speakers($this->tenant->conference()),
+        ]);
+    }
+
+    public function guidelines(): Response
+    {
+        $conference = $this->tenant->conference();
+
+        return Inertia::render('conference/guidelines', [
+            'rules' => ConferencePresenter::paperRules($conference),
+            'keyDates' => ConferencePresenter::keyDates($conference),
+        ]);
+    }
+
+    /** The paper template and the copyright form, for authors to download. */
+    public function document(string $document): StreamedResponse
+    {
+        $conference = $this->tenant->conference();
+
+        return $document === 'template'
+            ? PrivateFile::download($conference->template_path, $conference->template_name ?? 'template')
+            : PrivateFile::download($conference->copyright_form_path, $conference->copyright_form_name ?? 'copyright');
     }
 
     public function programme(): Response
@@ -40,6 +74,7 @@ class ConferenceSiteController extends Controller
 
         return Inertia::render('conference/fees', [
             'fees' => ConferencePresenter::fees($conference),
+            'rules' => ConferencePresenter::feeRules($conference),
             'keyDates' => ConferencePresenter::keyDates($conference),
         ]);
     }

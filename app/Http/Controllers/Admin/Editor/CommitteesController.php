@@ -26,7 +26,7 @@ class CommitteesController extends EditorController
 
         return $this->page($conference, 'committees', [
             'committees' => collect(CommitteeType::cases())->mapWithKeys(fn (CommitteeType $type) => [
-                $type->value => ($committees->get($type->value)?->members ?? collect())
+                $type->value => ($committees->get($type->value)->members ?? collect())
                     ->map(fn (CommitteeMember $member) => [
                         'id' => $member->id,
                         'name' => $member->name,

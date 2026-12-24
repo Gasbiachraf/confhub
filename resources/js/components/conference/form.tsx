@@ -64,7 +64,7 @@ export function describedBy(
 }
 
 /**
- * A large, obvious file picker for one PDF. The native input stays in the
+ * A large, obvious file picker for one file, a PDF unless told otherwise. The native input stays in the
  * page (visually hidden) so keyboard, screen readers and drag and drop on
  * the input keep working.
  */
@@ -76,6 +76,8 @@ export function PdfPicker({
     invalid,
     describedById,
     id,
+    accept = 'application/pdf,.pdf',
+    placeholder = 'PDF',
 }: {
     file: File | null;
     onChange: (file: File | null) => void;
@@ -84,6 +86,9 @@ export function PdfPicker({
     invalid?: boolean;
     describedById?: string;
     id?: string;
+    accept?: string;
+    /** Shown until a file is chosen. */
+    placeholder?: string;
 }) {
     const fallbackId = useId();
     const inputId = id ?? fallbackId;
@@ -123,7 +128,7 @@ export function PdfPicker({
                             </span>
                         </>
                     ) : (
-                        <span className="text-c-muted">PDF</span>
+                        <span className="text-c-muted">{placeholder}</span>
                     )}
                 </span>
             </span>
@@ -133,7 +138,7 @@ export function PdfPicker({
             <input
                 id={inputId}
                 type="file"
-                accept="application/pdf,.pdf"
+                accept={accept}
                 className="sr-only"
                 aria-invalid={invalid ? true : undefined}
                 aria-describedby={describedById}

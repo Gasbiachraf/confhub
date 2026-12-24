@@ -139,14 +139,19 @@ describe('access', function () {
 
     test('every section opens for a member', function (string $section) {
         [$conference, $user] = editableConference();
+        $component = $section === 'submissions/create' ? 'submission-create' : $section;
 
         $this->actingAs($user)
             ->get(editorUrl($conference, $section))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component("admin/editor/{$section}")
+                ->component("admin/editor/{$component}")
                 ->where('editor.id', $conference->id));
-    })->with(['general', 'dates', 'topics', 'fees', 'committees', 'programme', 'city', 'publication']);
+    })->with([
+        'general', 'dates', 'topics', 'highlights', 'committees', 'fees', 'programme', 'city', 'publication',
+        'rules', 'submissions', 'submissions/create', 'reviewers',
+        'registrations', 'schedule', 'emails', 'certificates', 'proceedings', 'team',
+    ]);
 });
 
 describe('editing lists', function () {

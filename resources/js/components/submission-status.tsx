@@ -1,10 +1,16 @@
 import { cn } from '@/lib/utils';
-import type { Recommendation, SubmissionStatus } from '@/types/submissions';
+import type {
+    Criterion,
+    Presentation,
+    Recommendation,
+    SubmissionStatus,
+} from '@/types/submissions';
 
 /** Back-office (French) labels. The public site translates its own. */
 export const statusLabels: Record<SubmissionStatus, string> = {
     submitted: 'Enregistré',
     under_review: 'En évaluation',
+    revision_requested: 'Révision demandée',
     accepted: 'Accepté',
     rejected: 'Refusé',
     withdrawn: 'Retiré',
@@ -12,6 +18,8 @@ export const statusLabels: Record<SubmissionStatus, string> = {
 
 export const recommendationLabels: Record<Recommendation, string> = {
     accept: 'Accepter',
+    minor_revision: 'Révision mineure',
+    major_revision: 'Révision majeure',
     reject: 'Refuser',
 };
 
@@ -23,6 +31,27 @@ export const scoreLabels: Record<number, string> = {
     5: 'Excellent',
 };
 
+export const criterionLabels: Record<Criterion, string> = {
+    originality: 'Originalité',
+    quality: 'Rigueur scientifique',
+    clarity: 'Clarté de la rédaction',
+    significance: 'Intérêt pour la conférence',
+};
+
+export const confidenceLabels: Record<number, string> = {
+    1: 'Très faible',
+    2: 'Faible',
+    3: 'Moyenne',
+    4: 'Élevée',
+    5: 'Expert du sujet',
+};
+
+export const presentationLabels: Record<Presentation, string> = {
+    oral: 'Orale',
+    poster: 'Poster',
+    online: 'En ligne',
+};
+
 const tones: Record<SubmissionStatus, { pill: string; dot: string }> = {
     submitted: {
         pill: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100',
@@ -31,6 +60,10 @@ const tones: Record<SubmissionStatus, { pill: string; dot: string }> = {
     under_review: {
         pill: 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200',
         dot: 'bg-sky-600',
+    },
+    revision_requested: {
+        pill: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+        dot: 'bg-amber-600',
     },
     accepted: {
         pill: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',

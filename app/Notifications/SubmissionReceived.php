@@ -32,12 +32,18 @@ class SubmissionReceived extends Notification implements ShouldQueue
         $conference = $submission->conference;
         $vars = ['conference' => $conference->acronym, 'number' => $submission->number, 'title' => $submission->title];
 
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject(__('submissions.mail.received_subject', $vars))
             ->greeting(__('submissions.mail.greeting', ['name' => $notifiable->name]))
             ->line(__('submissions.mail.received_intro', $vars))
             ->line(__('submissions.mail.received_next'))
             ->action(__('submissions.mail.follow'), url($conference->path().'/submissions/'.$submission->id))
             ->salutation(__('submissions.mail.signature', $vars));
+
+        if ($copyTo = $submission->copyTo()) {
+            $mail->cc($copyTo);
+        }
+
+        return $mail;
     }
 }

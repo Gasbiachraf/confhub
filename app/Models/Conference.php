@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\Translatable;
 use App\Enums\ConferenceRole;
 use App\Enums\ConferenceStatus;
+use App\Enums\Publisher;
 use App\Enums\ReviewMode;
 use App\Models\Concerns\HasTranslations;
 use Database\Factories\ConferenceFactory;
@@ -22,6 +23,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'venue', 'city_name', 'city_description',
     'accent_color', 'cover_image_path', 'currency', 'contact_email',
     'review_mode',
+    'abstract_deadline', 'min_pages', 'max_pages', 'guidelines', 'template_path', 'template_name',
+    'copyright_required', 'copyright_publisher', 'copyright_title', 'copyright_record',
+    'copyright_form_path', 'copyright_form_name',
+    'registration_open', 'registration_closes_on', 'registration_note', 'offers_online', 'early_until',
+    'second_currency', 'member_organisation', 'member_discount', 'in_person_extra', 'second_in_person_extra',
+    'signatory_name', 'signatory_role', 'signature_path',
 ])]
 class Conference extends Model
 {
@@ -45,6 +52,15 @@ class Conference extends Model
             'submission_deadline' => 'date',
             'notification_date' => 'date',
             'final_version_deadline' => 'date',
+            'abstract_deadline' => 'date',
+            'guidelines' => Translatable::class,
+            'copyright_required' => 'boolean',
+            'copyright_publisher' => Publisher::class,
+            'registration_open' => 'boolean',
+            'registration_closes_on' => 'date',
+            'registration_note' => Translatable::class,
+            'offers_online' => 'boolean',
+            'early_until' => 'date',
         ];
     }
 
@@ -115,6 +131,73 @@ class Conference extends Model
             ->wherePivot('role', ConferenceRole::Reviewer->value);
     }
 
+    /** @return HasMany<Speaker, $this> */
+    public function speakers(): HasMany
+    {
+        return $this->hasMany(Speaker::class)->orderBy('position');
+    }
+
+    /** @return HasMany<Partner, $this> */
+    public function partners(): HasMany
+    {
+        return $this->hasMany(Partner::class)->orderBy('position');
+    }
+
+    /** @return HasMany<SpecialSession, $this> */
+    public function specialSessions(): HasMany
+    {
+        return $this->hasMany(SpecialSession::class)->orderBy('position');
+    }
+
+    /** @return HasMany<Registration, $this> */
+    public function registrations(): HasMany
+    {
+        return $this->hasMany(Registration::class);
+    }
+
+    /** @return HasMany<Certificate, $this> */
+    public function certificates(): HasMany
+    {
+        return $this->hasMany(Certificate::class);
+    }
+
+    /** @return HasMany<EmailTemplate, $this> */
+    public function emailTemplates(): HasMany
+    {
+        return $this->hasMany(EmailTemplate::class)->orderBy('name');
+    }
+
+    /** @return HasMany<BulkEmail, $this> */
+    public function bulkEmails(): HasMany
+    {
+        return $this->hasMany(BulkEmail::class)->latest('id');
+    }
+
+    /**
+     * Colleagues invited to manage this conference only.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function organisers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class)
+            ->withPivot('role')
+            ->withTimestamps()
+            ->wherePivot('role', ConferenceRole::Organiser->value);
+    }
+
+    public function addOrganiser(User $user): void
+    {
+        $this->organisers()->syncWithoutDetaching([$user->id => ['role' => ConferenceRole::Organiser->value]]);
+    }
+
+    /** Whether the user runs this conference: establishment member or co-organiser. */
+    public function isManagedBy(User $user): bool
+    {
+        return $this->establishment->hasMember($user)
+            || $this->organisers()->whereKey($user->id)->exists();
+    }
+
     /** @return HasMany<ConferenceInvitation, $this> */
     public function invitations(): HasMany
     {
@@ -132,11 +215,30 @@ class Conference extends Model
     }
 
     /**
-     * New papers are accepted from publication until the end of the
-     * submission deadline day.
+     * New papers are accepted from publication until the end of the deadline
+     * day. With an abstract deadline, a paper must be registered by then;
+     * its PDF can follow until the submission deadline.
      */
     public function acceptsSubmissions(): bool
     {
+        return $this->isPublished() && today()->lte($this->abstract_deadline ?? $this->submission_deadline);
+    }
+
+    /** Authors can change what they sent until the submission deadline. */
+    public function acceptsEdits(): bool
+    {
         return $this->isPublished() && today()->lte($this->submission_deadline);
+    }
+
+    public function acceptsFinalVersions(): bool
+    {
+        return today()->lte($this->final_version_deadline);
+    }
+
+    public function acceptsRegistrations(): bool
+    {
+        return $this->isPublished()
+            && $this->registration_open
+            && today()->lte($this->registration_closes_on ?? $this->ends_on);
     }
 }

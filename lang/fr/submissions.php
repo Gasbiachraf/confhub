@@ -6,6 +6,28 @@ return [
         'withdrawn' => 'Votre article a été retiré.',
         'final_uploaded' => 'Version finale enregistrée.',
         'closed' => 'Les soumissions sont closes pour cette conférence.',
+        'updated' => 'Modifications enregistrées.',
+        'revised' => 'Version révisée envoyée.',
+        'copyright' => 'Formulaire de copyright envoyé.',
+        'late' => 'La date limite est dépassée.',
+        'registered' => 'Votre inscription a bien été envoyée.',
+        'registration_cancelled' => 'Votre inscription est annulée.',
+        'registration_closed' => 'Les inscriptions sont closes pour cette conférence.',
+    ],
+
+    'rules' => [
+        'keywords' => 'Indiquez entre 3 et 5 mots-clés, séparés par des virgules.',
+        'corresponding' => 'Choisissez l’auteur correspondant.',
+        'annexes' => 'Pas plus de :max fichiers annexes.',
+        'annex_type' => 'Formats acceptés : PDF, CSV, Excel, texte, PNG, JPEG.',
+        'duplicate' => 'Vous avez déjà envoyé cet article (n° :number). Modifiez-le au lieu de l’envoyer deux fois.',
+        'too_many_pages' => 'Ce PDF fait :count pages. Le maximum est de :max.',
+        'too_few_pages' => 'Ce PDF fait :count pages. Le minimum est de :min.',
+        'originality' => 'Confirmez que ce travail est original.',
+        'category' => 'Ce tarif n’est pas proposé dans cette devise.',
+        'registered' => 'Vous avez déjà une inscription en cours pour ce choix.',
+        'proof' => 'Joignez votre justificatif.',
+        'proof_type' => 'Le justificatif doit être un PDF ou une image.',
     ],
 
     'mail' => [
@@ -23,6 +45,10 @@ return [
         'rejected_subject' => '[:conference] Article n° :number : décision',
         'rejected_intro' => 'Nous avons le regret de vous informer que votre article « :title » n’a pas été retenu.',
         'rejected_next' => 'Les évaluations, qui pourront vous aider à améliorer votre travail, sont disponibles dans votre espace.',
+        'revision_subject' => '[:conference] Article n° :number : révision demandée',
+        'revision_minor_intro' => 'Votre article « :title » a été évalué. Le comité vous demande des corrections mineures.',
+        'revision_major_intro' => 'Votre article « :title » a été évalué. Le comité vous demande des modifications importantes ; il sera ensuite réévalué.',
+        'revision_next' => 'Envoyez la version révisée avant le :due, avec une réponse aux évaluateurs.',
         'message_from_committee' => 'Message du comité :',
         'see_reviews' => 'Voir les évaluations',
 
@@ -33,7 +59,9 @@ return [
 
         'invitation_subject' => 'Invitation au comité de lecture de :conference',
         'invitation_intro' => ':establishment vous invite à rejoindre le comité de lecture de :conference (:name).',
-        'invitation_account' => 'Connectez-vous ou créez un compte avec cette adresse e-mail (:email) pour accepter.',
+        'organiser_subject' => 'Invitation à organiser :conference',
+        'organiser_intro' => ':establishment vous invite à co-organiser :conference (:name).',
+        'invitation_account' => 'Connectez-vous ou créez un compte avec cette adresse e-mail (:email) pour accepter. Vous pouvez aussi décliner depuis la même page, sans compte.',
         'invitation_action' => 'Voir l’invitation',
     ],
 ];

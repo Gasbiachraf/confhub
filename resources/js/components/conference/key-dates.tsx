@@ -3,7 +3,8 @@ import type { MessageKey } from '@/lib/conference';
 import { cn } from '@/lib/utils';
 import type { KeyDate } from '@/types/conference';
 
-const labels: Record<KeyDate['key'], MessageKey> = {
+export const dateLabels: Record<KeyDate['key'], MessageKey> = {
+    abstract: 'date.abstract',
     submission: 'date.submission',
     notification: 'date.notification',
     finalVersion: 'date.finalVersion',
@@ -44,7 +45,12 @@ export default function KeyDates({ dates }: { dates: KeyDate[] }) {
     const next = nextMilestone(dates);
 
     return (
-        <ol className="grid md:grid-cols-4">
+        <ol
+            className={cn(
+                'grid',
+                dates.length > 4 ? 'md:grid-cols-5' : 'md:grid-cols-4',
+            )}
+        >
             {dates.map((item, index) => {
                 const passed = daysUntil(item.date) < 0;
                 const isNext = index === next;
@@ -91,7 +97,7 @@ export default function KeyDates({ dates }: { dates: KeyDate[] }) {
                             </time>
                         </p>
                         <p className="mt-1 text-c-muted">
-                            {t(labels[item.key])}
+                            {t(dateLabels[item.key])}
                         </p>
                     </li>
                 );

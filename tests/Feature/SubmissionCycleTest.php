@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\EstablishmentRole;
 use App\Enums\Recommendation;
 use App\Enums\ReviewMode;
 use App\Enums\SubmissionStatus;
@@ -10,7 +9,7 @@ use App\Models\Review;
 use App\Models\Submission;
 use App\Models\User;
 use App\Notifications\DecisionMade;
-use App\Notifications\ReviewerInvited;
+use App\Notifications\InvitationSent;
 use App\Notifications\ReviewRequested;
 use App\Notifications\SubmissionReceived;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,67 +25,9 @@ uses(TestCase::class, RefreshDatabase::class);
 beforeEach(function () {
     Storage::fake('local');
     Notification::fake();
+    // Inside the call for papers of the conference factory.
+    $this->travelTo('2026-12-01');
 });
-
-/** A published conference with one topic, and an admin of its establishment. */
-function cycleConference(array $attributes = []): array
-{
-    $conference = Conference::factory()->create($attributes);
-    $conference->topics()->create(['name' => ['fr' => 'Données'], 'position' => 0]);
-    $admin = User::factory()->create();
-    $conference->establishment->addMember($admin, EstablishmentRole::Admin);
-
-    return [$conference, $admin];
-}
-
-function paperPayload(Conference $conference, array $overrides = []): array
-{
-    return [
-        'topic_id' => $conference->topics()->first()->id,
-        'title' => 'Apprentissage profond pour la prévision de la demande',
-        'abstract' => str_repeat('Un résumé suffisamment long pour être valide. ', 5),
-        'keywords' => 'apprentissage, prévision',
-        'authors' => [
-            ['name' => 'Salma Idrissi', 'email' => 'salma@example.com', 'affiliation' => 'FST Tanger'],
-        ],
-        'paper' => UploadedFile::fake()->create('paper.pdf', 200, 'application/pdf'),
-        ...$overrides,
-    ];
-}
-
-/** A paper already in the database, as if submitted through the form. */
-function submittedPaper(Conference $conference, ?User $author = null, array $attributes = []): Submission
-{
-    $author ??= User::factory()->create();
-    $path = "submissions/{$conference->id}/paper.pdf";
-    Storage::disk('local')->put($path, '%PDF-1.4 test');
-
-    return $conference->submissions()->create([
-        'user_id' => $author->id,
-        'topic_id' => $conference->topics()->first()->id,
-        'number' => ($conference->submissions()->max('number') ?? 0) + 1,
-        'title' => 'Un article',
-        'abstract' => 'Résumé',
-        'authors' => [['name' => $author->name, 'email' => $author->email, 'affiliation' => null]],
-        'status' => SubmissionStatus::Submitted,
-        'locale' => 'fr',
-        'file_path' => $path,
-        ...$attributes,
-    ]);
-}
-
-function reviewerOf(Conference $conference): User
-{
-    $reviewer = User::factory()->create();
-    $conference->addReviewer($reviewer);
-
-    return $reviewer;
-}
-
-function adminSubmissionUrl(Conference $conference, Submission $submission, string $suffix = ''): string
-{
-    return "/admin/conferences/{$conference->id}/submissions/{$submission->id}{$suffix}";
-}
 
 describe('author', function () {
     test('guests are sent to log in before submitting', function () {
@@ -268,7 +209,6 @@ describe('organisers', function () {
     });
 
     test('the paper page lists reviewers who can be assigned, flagging authors', function () {
-        $this->travelTo('2026-11-17');
         [$conference, $admin] = cycleConference();
         $paper = submittedPaper($conference);
         $reviewer = reviewerOf($conference);
@@ -375,7 +315,7 @@ describe('reviewers', function () {
         $paper = submittedPaper($conference, null, ['status' => SubmissionStatus::UnderReview]);
         $reviewer = reviewerOf($conference);
         $review = $paper->reviews()->create(['user_id' => $reviewer->id, 'due_on' => '2027-03-01']);
-        $data = ['score' => 4, 'recommendation' => 'accept', 'comments' => str_repeat('Argumenté. ', 5)];
+        $data = reviewPayload();
 
         $this->actingAs($reviewer)->put("/reviews/{$review->id}", $data)->assertRedirect("/reviews/{$review->id}");
         expect($review->fresh()->submitted_at)->not->toBeNull();
@@ -384,8 +324,10 @@ describe('reviewers', function () {
         $this->actingAs(User::factory()->create())->get("/reviews/{$review->id}")->assertNotFound();
 
         $paper->update(['status' => SubmissionStatus::Rejected]);
-        $this->actingAs($reviewer)->put("/reviews/{$review->id}", [...$data, 'score' => 1])->assertForbidden();
-        expect($review->fresh()->score)->toBe(4);
+        $this->actingAs($reviewer)->put("/reviews/{$review->id}", reviewPayload(['confidence' => 1]))->assertForbidden();
+        expect($review->fresh()->confidence)->toBe(4)
+            // The average of 5, 4, 4 and 3.
+            ->and((float) $review->fresh()->score)->toBe(4.0);
     });
 
     test('double blind hides the authors from reviewers', function (ReviewMode $mode, bool $sees) {
@@ -417,8 +359,8 @@ describe('reading committee', function () {
 
         Notification::assertSentTo(
             new AnonymousNotifiable,
-            ReviewerInvited::class,
-            fn (ReviewerInvited $notification) => ConferenceInvitation::hash($notification->token) === $invitation->token_hash
+            InvitationSent::class,
+            fn (InvitationSent $notification) => ConferenceInvitation::hash($notification->token) === $invitation->token_hash
                 && strlen($notification->token) === 48,
         );
     });

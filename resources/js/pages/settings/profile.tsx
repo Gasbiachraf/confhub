@@ -7,6 +7,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { edit } from '@/routes/profile';
 import type { Auth } from '@/types';
 import { send } from '@/routes/verification';
@@ -34,7 +35,7 @@ export default function Profile({
                 <Heading
                     variant="small"
                     title="Profil"
-                    description="Votre nom et votre adresse e-mail"
+                    description="Votre identité, et ce que les comités doivent savoir de vous"
                 />
 
                 <Form
@@ -83,6 +84,51 @@ export default function Profile({
                                     className="mt-2"
                                     message={errors.email}
                                 />
+                            </div>
+
+                            <div className="grid gap-2">
+                                <Label htmlFor="affiliation">
+                                    Établissement
+                                </Label>
+                                <Input
+                                    id="affiliation"
+                                    name="affiliation"
+                                    maxLength={200}
+                                    defaultValue={auth.user.affiliation ?? ''}
+                                    autoComplete="organization"
+                                    aria-describedby="affiliation-hint"
+                                />
+                                <p
+                                    id="affiliation-hint"
+                                    className="text-sm text-muted-foreground"
+                                >
+                                    Rempli d’avance dans vos soumissions et vos
+                                    inscriptions.
+                                </p>
+                                <InputError message={errors.affiliation} />
+                            </div>
+
+                            <div className="grid gap-2">
+                                <Label htmlFor="expertise">
+                                    Domaines d’expertise
+                                </Label>
+                                <Textarea
+                                    id="expertise"
+                                    name="expertise"
+                                    rows={3}
+                                    maxLength={500}
+                                    defaultValue={auth.user.expertise ?? ''}
+                                    aria-describedby="expertise-hint"
+                                />
+                                <p
+                                    id="expertise-hint"
+                                    className="text-sm text-muted-foreground"
+                                >
+                                    Séparés par des virgules. Les comités s’en
+                                    servent pour vous confier des articles que
+                                    vous connaissez.
+                                </p>
+                                <InputError message={errors.expertise} />
                             </div>
 
                             {mustVerifyEmail &&

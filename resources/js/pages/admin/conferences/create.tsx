@@ -137,7 +137,9 @@ export default function CreateConference({
                     <DateFields
                         data={form.data}
                         errors={errors}
-                        onChange={(field, value) => form.setData(field, value)}
+                        onChange={(field, value) =>
+                            form.setData({ ...form.data, [field]: value })
+                        }
                     />
 
                     <div className="flex flex-wrap gap-3">

@@ -1,25 +1,31 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, Download, EyeOff } from 'lucide-react';
+import { ArrowLeft, Download, EyeOff, Paperclip } from 'lucide-react';
+import { useState } from 'react';
 import ReviewController from '@/actions/App/Http/Controllers/Reviews/ReviewController';
 import { Field } from '@/components/admin/field';
 import {
+    confidenceLabels,
+    criterionLabels,
     recommendationLabels,
     scoreLabels,
     SubmissionStatusBadge,
 } from '@/components/submission-status';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { formatAdminDay } from '@/lib/admin';
+import { formatAdminDay, pageCount } from '@/lib/admin';
 import { cn } from '@/lib/utils';
 import { index as reviewsIndex } from '@/routes/reviews';
 import type {
+    CriteriaScores,
+    Criterion,
     OwnReview,
     Recommendation,
     ReviewerPaper,
 } from '@/types/submissions';
 
 type ReviewForm = {
-    score: number | null;
+    criteria: CriteriaScores;
+    confidence: number | null;
     recommendation: Recommendation | null;
     comments: string;
     confidential_comments: string;
@@ -87,23 +93,99 @@ function Choices<T extends string | number>({
     );
 }
 
+/** For a reviewer who cannot do it: the committee is told at once. */
+function DeclineForm({ reviewId }: { reviewId: number }) {
+    const [open, setOpen] = useState(false);
+    const form = useForm({ reason: '' });
+
+    if (!open) {
+        return (
+            <Button
+                type="button"
+                variant="outline"
+                className="w-fit"
+                onClick={() => setOpen(true)}
+            >
+                Je ne peux pas évaluer cet article
+            </Button>
+        );
+    }
+
+    return (
+        <form
+            noValidate
+            className="grid gap-4 rounded-lg border p-5"
+            onSubmit={(event) => {
+                event.preventDefault();
+                form.post(ReviewController.decline.url(reviewId));
+            }}
+        >
+            <Field
+                id="reason"
+                label="Pourquoi ne pouvez-vous pas l’évaluer ?"
+                hint="Conflit d’intérêts, sujet trop éloigné, manque de temps… Seul le comité lira votre réponse."
+                error={form.errors.reason}
+            >
+                <Textarea
+                    id="reason"
+                    rows={3}
+                    autoFocus
+                    value={form.data.reason}
+                    aria-describedby="reason-hint"
+                    onChange={(event) =>
+                        form.setData('reason', event.target.value)
+                    }
+                />
+            </Field>
+            <div className="flex flex-wrap gap-3">
+                <Button type="submit" disabled={form.processing}>
+                    Décliner l’évaluation
+                </Button>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setOpen(false)}
+                >
+                    Annuler
+                </Button>
+            </div>
+        </form>
+    );
+}
+
 export default function ReviewPage({
     review,
     paper,
     conference,
     canEdit,
+    canDecline,
+    criteria,
 }: {
     review: OwnReview;
     paper: ReviewerPaper;
     conference: { acronym: string; name: string | null };
     canEdit: boolean;
+    canDecline: boolean;
+    criteria: Criterion[];
 }) {
     const form = useForm<ReviewForm>({
-        score: review.score,
+        criteria: review.criteria,
+        confidence: review.confidence,
         recommendation: review.recommendation,
         comments: review.comments ?? '',
         confidential_comments: review.confidentialComments ?? '',
     });
+    const errors = form.errors as Record<string, string | undefined>;
+    const scores = criteria
+        .map((criterion) => form.data.criteria[criterion])
+        .filter((score) => score !== undefined);
+    const average =
+        scores.length === criteria.length
+            ? scores.reduce((sum, score) => sum + score, 0) / scores.length
+            : null;
+    const answered = paper.revisions.filter(
+        (revision) => revision.submittedAt && revision.round < review.round,
+    );
 
     return (
         <>
@@ -124,6 +206,7 @@ export default function ReviewPage({
                     <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                         {conference.acronym} · Article n° {paper.number}
                         <SubmissionStatusBadge status={paper.status} />
+                        {review.round > 1 && `Tour ${review.round}`}
                     </p>
                     <h1 className="text-2xl font-semibold tracking-tight">
                         {paper.title}
@@ -147,6 +230,14 @@ export default function ReviewPage({
                             <>
                                 <dt className="text-muted-foreground">Thème</dt>
                                 <dd>{paper.topic}</dd>
+                            </>
+                        )}
+                        {paper.specialSession && (
+                            <>
+                                <dt className="text-muted-foreground">
+                                    Session spéciale
+                                </dt>
+                                <dd>{paper.specialSession}</dd>
                             </>
                         )}
                         <dt className="text-muted-foreground">Auteurs</dt>
@@ -184,13 +275,62 @@ export default function ReviewPage({
                             {paper.abstract}
                         </p>
                     </div>
-                    <Button variant="outline" className="w-fit" asChild>
-                        <a href={paper.paperUrl}>
-                            <Download className="size-4" aria-hidden="true" />
-                            Lire l’article (PDF)
-                        </a>
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        {paper.paperUrl && (
+                            <Button variant="outline" asChild>
+                                <a href={paper.paperUrl}>
+                                    <Download
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    Lire l’article (PDF
+                                    {paper.pages !== null &&
+                                        `, ${pageCount(paper.pages)}`}
+                                    )
+                                </a>
+                            </Button>
+                        )}
+                        {paper.annexes.map((annex) => (
+                            <Button key={annex.id} variant="ghost" asChild>
+                                <a href={annex.url}>
+                                    <Paperclip
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    {annex.name}
+                                </a>
+                            </Button>
+                        ))}
+                    </div>
                 </section>
+
+                {answered.map((revision) => (
+                    <section
+                        key={revision.round}
+                        aria-labelledby={`revision-${revision.round}`}
+                        className="grid gap-2 rounded-lg border-s-4 border-primary bg-muted/50 p-5"
+                    >
+                        <h2
+                            id={`revision-${revision.round}`}
+                            className="font-semibold"
+                        >
+                            Ce que les auteurs ont changé
+                        </h2>
+                        <p className="text-sm whitespace-pre-line">
+                            {revision.response}
+                        </p>
+                        {revision.previousUrl && (
+                            <a
+                                href={revision.previousUrl}
+                                className="w-fit text-sm font-medium underline underline-offset-4"
+                            >
+                                Version précédente (PDF)
+                            </a>
+                        )}
+                    </section>
+                ))}
+
+                {canDecline && <DeclineForm reviewId={review.id} />}
 
                 <form
                     className="grid gap-6"
@@ -205,22 +345,54 @@ export default function ReviewPage({
                     <h2 className="text-lg font-semibold">Votre évaluation</h2>
                     {!canEdit && (
                         <p className="rounded-lg bg-muted p-4 text-sm">
-                            La décision a été prise : l’évaluation ne peut plus
-                            être modifiée.
+                            Ce tour est terminé : l’évaluation ne peut plus être
+                            modifiée.
                         </p>
                     )}
 
+                    {criteria.map((criterion) => (
+                        <Choices
+                            key={criterion}
+                            name={`criterion-${criterion}`}
+                            legend={criterionLabels[criterion]}
+                            value={form.data.criteria[criterion] ?? null}
+                            disabled={!canEdit}
+                            error={errors[`criteria.${criterion}`]}
+                            onChange={(score) =>
+                                form.setData('criteria', {
+                                    ...form.data.criteria,
+                                    [criterion]: score,
+                                })
+                            }
+                            options={[1, 2, 3, 4, 5].map((score) => ({
+                                value: score,
+                                label: String(score),
+                                detail: scoreLabels[score],
+                            }))}
+                        />
+                    ))}
+                    <p className="text-sm" aria-live="polite">
+                        Note globale :{' '}
+                        <strong>
+                            {average === null
+                                ? 'notez les quatre critères'
+                                : `${average.toLocaleString('fr', { maximumFractionDigits: 1 })}/5`}
+                        </strong>
+                    </p>
+
                     <Choices
-                        name="score"
-                        legend="Note globale"
-                        value={form.data.score}
+                        name="confidence"
+                        legend="Votre connaissance du sujet"
+                        value={form.data.confidence}
                         disabled={!canEdit}
-                        error={form.errors.score}
-                        onChange={(score) => form.setData('score', score)}
-                        options={[1, 2, 3, 4, 5].map((score) => ({
-                            value: score,
-                            label: String(score),
-                            detail: scoreLabels[score],
+                        error={errors.confidence}
+                        onChange={(confidence) =>
+                            form.setData('confidence', confidence)
+                        }
+                        options={[1, 2, 3, 4, 5].map((level) => ({
+                            value: level,
+                            label: String(level),
+                            detail: confidenceLabels[level],
                         }))}
                     />
 
@@ -233,12 +405,17 @@ export default function ReviewPage({
                         onChange={(recommendation) =>
                             form.setData('recommendation', recommendation)
                         }
-                        options={(['accept', 'reject'] as const).map(
-                            (value) => ({
-                                value,
-                                label: recommendationLabels[value],
-                            }),
-                        )}
+                        options={(
+                            [
+                                'accept',
+                                'minor_revision',
+                                'major_revision',
+                                'reject',
+                            ] as const
+                        ).map((value) => ({
+                            value,
+                            label: recommendationLabels[value],
+                        }))}
                     />
 
                     <Field

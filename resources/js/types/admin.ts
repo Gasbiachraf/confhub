@@ -26,7 +26,15 @@ export type EditorSection =
     | 'city'
     | 'publication'
     | 'submissions'
-    | 'reviewers';
+    | 'reviewers'
+    | 'rules'
+    | 'highlights'
+    | 'schedule'
+    | 'registrations'
+    | 'emails'
+    | 'certificates'
+    | 'proceedings'
+    | 'team';
 
 export type EditorSummary = {
     id: number;
@@ -43,6 +51,10 @@ export type EditorSummary = {
     canPublish: boolean;
     /** Papers waiting for a decision. */
     openSubmissions: number;
+    /** Registrations waiting for an organiser's answer. */
+    pendingRegistrations: number;
+    /** Co-organisers do everything except choosing the team. */
+    canManageTeam: boolean;
 };
 
 /** Validation errors keyed by dotted path, e.g. "topics.0.name.fr". */

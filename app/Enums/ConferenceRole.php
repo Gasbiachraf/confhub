@@ -6,4 +6,6 @@ namespace App\Enums;
 enum ConferenceRole: string
 {
     case Reviewer = 'reviewer';
+    /** Manages this conference like a member of the establishment, except its team. */
+    case Organiser = 'organiser';
 }

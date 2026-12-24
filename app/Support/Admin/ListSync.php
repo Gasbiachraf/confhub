@@ -19,7 +19,7 @@ class ListSync
      * @template TModel of Model
      *
      * @param  HasMany<TModel, *>  $relation
-     * @param  list<array<string, mixed>>  $items
+     * @param  array<array<string, mixed>>  $items
      * @param  callable(array<string, mixed>, int): array<string, mixed>  $attributes
      */
     public static function sync(HasMany $relation, array $items, callable $attributes): void

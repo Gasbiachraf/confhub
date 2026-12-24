@@ -58,7 +58,7 @@ class ConferenceController extends Controller
             'slug.unique' => 'Une autre conférence de votre établissement utilise déjà cette adresse.',
         ]);
 
-        $establishment = Establishment::findOrFail($data['establishment_id']);
+        $establishment = Establishment::findOrFail($request->integer('establishment_id'));
 
         $conference = $establishment->conferences()->create([
             ...$data,

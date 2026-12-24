@@ -29,6 +29,7 @@ class DashboardController extends Controller
 
         $reviews = $user->reviews()
             ->whereNull('submitted_at')
+            ->whereNull('declined_at')
             ->whereRelation('submission', 'status', SubmissionStatus::UnderReview)
             ->with('submission.conference')
             ->orderBy('due_on')
@@ -39,7 +40,18 @@ class DashboardController extends Controller
             ->latest('id')
             ->get();
 
+        // Conferences run as a co-organiser, unless already listed above.
+        $organised = $user->organisedConferences()
+            ->with('establishment')
+            ->whereNotIn('establishment_id', $establishments->pluck('id'))
+            ->orderByDesc('starts_on')
+            ->get();
+
         return Inertia::render('dashboard', [
+            'organised' => $organised->map(fn (Conference $conference) => [
+                ...self::card($conference),
+                'establishment' => $conference->establishment->name,
+            ]),
             // Reviews still to write, soonest deadline first.
             'pendingReviews' => $reviews->map(fn (Review $review) => [
                 'id' => $review->id,
@@ -60,23 +72,26 @@ class DashboardController extends Controller
                 'id' => $establishment->id,
                 'name' => $establishment->name,
                 'city' => $establishment->city,
-                'conferences' => $establishment->conferences->map(function (Conference $conference) use ($establishment) {
-                    $conference->setRelation('establishment', $establishment);
-                    $checklist = PublicationChecklist::for($conference);
-
-                    return [
-                        'id' => $conference->id,
-                        'acronym' => $conference->acronym,
-                        'name' => $conference->translate('name', $conference->default_locale),
-                        'published' => $conference->isPublished(),
-                        'path' => $conference->path(),
-                        'startsOn' => $conference->starts_on->toDateString(),
-                        'endsOn' => $conference->ends_on->toDateString(),
-                        'updatedAt' => $conference->updated_at?->toIso8601String(),
-                        'missing' => collect($checklist)->where('required', true)->where('done', false)->count(),
-                    ];
-                }),
+                'conferences' => $establishment->conferences->map(
+                    fn (Conference $conference) => self::card($conference->setRelation('establishment', $establishment)),
+                ),
             ]),
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function card(Conference $conference): array
+    {
+        return [
+            'id' => $conference->id,
+            'acronym' => $conference->acronym,
+            'name' => $conference->translate('name', $conference->default_locale),
+            'published' => $conference->isPublished(),
+            'path' => $conference->path(),
+            'startsOn' => $conference->starts_on->toDateString(),
+            'endsOn' => $conference->ends_on->toDateString(),
+            'updatedAt' => $conference->updated_at?->toIso8601String(),
+            'missing' => collect(PublicationChecklist::for($conference))->where('required', true)->where('done', false)->count(),
+        ];
     }
 }

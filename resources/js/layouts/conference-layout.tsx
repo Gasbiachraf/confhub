@@ -12,11 +12,27 @@ import {
 import { localeNames, readableOn, useConference, useT } from '@/lib/conference';
 import type { MessageKey } from '@/lib/conference';
 import { cn } from '@/lib/utils';
+import type { ConferenceSummary } from '@/types/conference';
 
-const sections: { slug: string; label: MessageKey }[] = [
+/** Pages with nothing to show yet stay out of the menu. */
+const sections: {
+    slug: string;
+    label: MessageKey;
+    shown?: (conference: ConferenceSummary) => boolean;
+}[] = [
     { slug: '', label: 'nav.home' },
+    {
+        slug: '/speakers',
+        label: 'nav.speakers',
+        shown: (conference) => conference.hasSpeakers,
+    },
     { slug: '/programme', label: 'nav.programme' },
     { slug: '/fees', label: 'nav.fees' },
+    {
+        slug: '/guidelines',
+        label: 'nav.guidelines',
+        shown: (conference) => conference.hasGuidelines,
+    },
     { slug: '/committees', label: 'nav.committees' },
     { slug: '/city', label: 'nav.city' },
 ];
@@ -36,11 +52,13 @@ export default function ConferenceLayout({
         '--c-on-accent': readableOn(conference.accentColor),
     } as CSSProperties;
 
-    const links = sections.map((section) => ({
-        href: conference.path + section.slug,
-        label: t(section.label),
-        current: currentPath === conference.path + section.slug,
-    }));
+    const links = sections
+        .filter((section) => section.shown?.(conference) ?? true)
+        .map((section) => ({
+            href: conference.path + section.slug,
+            label: t(section.label),
+            current: currentPath === conference.path + section.slug,
+        }));
 
     const signedIn = Boolean(
         (usePage().props.auth as { user: unknown } | undefined)?.user,
@@ -56,16 +74,34 @@ export default function ConferenceLayout({
                             ? 'page'
                             : undefined
                     }
-                    className="c-focus rounded-md px-3 py-2 text-sm text-c-muted hover:text-c-ink aria-[current=page]:font-semibold aria-[current=page]:text-c-accent-text"
+                    className="c-focus rounded-md px-3 py-2 text-sm whitespace-nowrap text-c-muted hover:text-c-ink aria-[current=page]:font-semibold aria-[current=page]:text-c-accent-text"
                 >
                     {t('nav.mySubmissions')}
+                </Link>
+            )}
+            {conference.registrationOpen && (
+                <Link
+                    href={`${conference.path}/register`}
+                    onClick={() => setMenuOpen(false)}
+                    aria-current={
+                        currentPath === `${conference.path}/register`
+                            ? 'page'
+                            : undefined
+                    }
+                    className={
+                        conference.submissionsOpen
+                            ? 'c-button-quiet c-focus min-h-9 px-4 text-sm whitespace-nowrap'
+                            : 'c-button c-focus min-h-9 px-4 text-sm whitespace-nowrap'
+                    }
+                >
+                    {t('nav.register')}
                 </Link>
             )}
             {conference.submissionsOpen && (
                 <Link
                     href={`${conference.path}/submit`}
                     onClick={() => setMenuOpen(false)}
-                    className="c-button c-focus min-h-9 px-4 text-sm"
+                    className="c-button c-focus min-h-9 px-4 text-sm whitespace-nowrap"
                 >
                     {t('nav.submit')}
                 </Link>
@@ -73,30 +109,36 @@ export default function ConferenceLayout({
         </>
     );
 
-    const languages = conference.locales.length > 1 && (
-        <ul className="flex flex-wrap gap-1" aria-label={t('nav.language')}>
-            {conference.locales.map((locale) => (
-                <li key={locale}>
-                    {/* A full page load: the server sets lang and dir on <html>. */}
-                    <a
-                        href={`${currentPath || '/'}?lang=${locale}`}
-                        lang={locale}
-                        aria-current={
-                            locale === conference.locale ? 'true' : undefined
-                        }
-                        className={cn(
-                            'c-focus block rounded-full px-3 py-1.5 text-sm',
-                            locale === conference.locale
-                                ? 'bg-c-ink text-c-paper'
-                                : 'text-c-muted hover:text-c-ink',
-                        )}
-                    >
-                        {localeNames[locale]}
-                    </a>
-                </li>
-            ))}
-        </ul>
-    );
+    // Codes in the crowded desktop header, full names in the menu.
+    const languages = (short: boolean) =>
+        conference.locales.length > 1 && (
+            <ul className="flex flex-wrap gap-1" aria-label={t('nav.language')}>
+                {conference.locales.map((locale) => (
+                    <li key={locale}>
+                        {/* A full page load: the server sets lang and dir on <html>. */}
+                        <a
+                            href={`${currentPath || '/'}?lang=${locale}`}
+                            lang={locale}
+                            aria-current={
+                                locale === conference.locale
+                                    ? 'true'
+                                    : undefined
+                            }
+                            aria-label={localeNames[locale]}
+                            className={cn(
+                                'c-focus block rounded-full py-1.5 text-sm',
+                                short ? 'px-2 uppercase' : 'px-3',
+                                locale === conference.locale
+                                    ? 'bg-c-ink text-c-paper'
+                                    : 'text-c-muted hover:text-c-ink',
+                            )}
+                        >
+                            {short ? locale : localeNames[locale]}
+                        </a>
+                    </li>
+                ))}
+            </ul>
+        );
 
     return (
         <div
@@ -117,7 +159,7 @@ export default function ConferenceLayout({
             )}
 
             <header className="sticky top-0 z-40 border-b border-c-line bg-c-paper/90 backdrop-blur">
-                <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
+                <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
                     <Link
                         href={conference.path}
                         className="c-focus rounded-sm font-display text-lg font-bold tracking-tight"
@@ -125,7 +167,7 @@ export default function ConferenceLayout({
                         {conference.acronym}
                     </Link>
 
-                    <nav className="ms-auto hidden lg:block">
+                    <nav className="ms-auto hidden xl:block">
                         <ul className="flex items-center gap-1">
                             {links.map((link) => (
                                 <li key={link.href}>
@@ -135,7 +177,7 @@ export default function ConferenceLayout({
                                             link.current ? 'page' : undefined
                                         }
                                         className={cn(
-                                            'c-focus block rounded-md px-3 py-2 text-sm',
+                                            'c-focus block rounded-md px-2.5 py-2 text-sm whitespace-nowrap',
                                             link.current
                                                 ? 'font-semibold text-c-accent-text'
                                                 : 'text-c-muted hover:text-c-ink',
@@ -148,17 +190,17 @@ export default function ConferenceLayout({
                         </ul>
                     </nav>
 
-                    <div className="hidden items-center gap-1 lg:flex">
+                    <div className="hidden items-center gap-1 xl:flex">
                         {authorLinks}
                     </div>
 
-                    <div className="hidden lg:block">{languages}</div>
+                    <div className="hidden xl:block">{languages(true)}</div>
 
                     <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
                         <SheetTrigger asChild>
                             <button
                                 type="button"
-                                className="c-focus ms-auto flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium lg:hidden"
+                                className="c-focus ms-auto flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium xl:hidden"
                             >
                                 <Menu className="size-5" aria-hidden="true" />
                                 {t('nav.menu')}
@@ -210,7 +252,9 @@ export default function ConferenceLayout({
                             <div className="flex flex-wrap items-center gap-2 px-4 pt-2">
                                 {authorLinks}
                             </div>
-                            <div className="mt-auto px-4 pb-6">{languages}</div>
+                            <div className="mt-auto px-4 pb-6">
+                                {languages(false)}
+                            </div>
                         </SheetContent>
                     </Sheet>
                 </div>

@@ -38,7 +38,7 @@ class ReviewRequested extends Notification implements ShouldQueue
             'conference' => $conference->acronym,
             'number' => $submission->number,
             'title' => $submission->title,
-            'date' => $this->review->due_on->locale('fr')->isoFormat('LL'),
+            'date' => ConferenceMail::date($this->review->due_on, 'fr'),
         ];
 
         return (new MailMessage)

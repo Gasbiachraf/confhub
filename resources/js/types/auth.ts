@@ -3,6 +3,9 @@ export type User = {
     name: string;
     email: string;
     avatar?: string;
+    affiliation?: string | null;
+    /** Subjects a reviewer knows, to match them with papers. */
+    expertise?: string | null;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
     created_at: string;

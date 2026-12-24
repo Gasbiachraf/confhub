@@ -25,8 +25,8 @@ class ResolveConference
     public function handle(Request $request, Closure $next): Response
     {
         $route = $request->route();
-        $establishmentSlug = (string) $route->parameter('establishment');
-        $conferenceSlug = (string) $route->parameter('conference');
+        $establishmentSlug = (string) $route->originalParameter('establishment');
+        $conferenceSlug = (string) $route->originalParameter('conference');
 
         $establishment = Establishment::where('slug', $establishmentSlug)->firstOrFail();
 
@@ -48,7 +48,10 @@ class ResolveConference
         $route->forgetParameter('conference');
         URL::defaults(['establishment' => $establishmentSlug, 'conference' => $conferenceSlug]);
 
-        Inertia::share('conference', fn () => ConferencePresenter::summary($conference));
+        Inertia::share('conference', fn () => [
+            ...ConferencePresenter::summary($conference),
+            ...ConferencePresenter::pages($conference),
+        ]);
 
         return $next($request);
     }

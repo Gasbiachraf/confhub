@@ -27,6 +27,9 @@ type DashboardConference = {
     missing: number;
 };
 
+/** A conference of another establishment the user helps to run. */
+type OrganisedConference = DashboardConference & { establishment: string };
+
 type PendingReview = {
     id: number;
     dueOn: string;
@@ -305,10 +308,12 @@ function MySubmissions({ submissions }: { submissions: MySubmission[] }) {
 
 export default function Dashboard({
     establishments,
+    organised,
     pendingReviews,
     submissions,
 }: {
     establishments: DashboardEstablishment[];
+    organised: OrganisedConference[];
     pendingReviews: PendingReview[];
     submissions: MySubmission[];
 }) {
@@ -316,6 +321,7 @@ export default function Dashboard({
     // Authors and reviewers arrive with something to see.
     if (
         establishments.length === 0 &&
+        organised.length === 0 &&
         pendingReviews.length === 0 &&
         submissions.length === 0
     ) {
@@ -339,7 +345,9 @@ export default function Dashboard({
                     <PendingReviews reviews={pendingReviews} />
                 )}
 
-                {establishments.length === 0 && <OrganiseCard />}
+                {establishments.length === 0 && organised.length === 0 && (
+                    <OrganiseCard />
+                )}
 
                 {establishments.map((establishment) => (
                     <section
@@ -396,6 +404,28 @@ export default function Dashboard({
                         )}
                     </section>
                 ))}
+
+                {organised.length > 0 && (
+                    <section aria-labelledby="organised" className="max-w-4xl">
+                        <h2
+                            id="organised"
+                            className="mb-2 text-lg font-semibold"
+                        >
+                            Conférences que vous co-organisez
+                        </h2>
+                        <ul className="rounded-lg border px-4">
+                            {organised.map((conference) => (
+                                <ConferenceRow
+                                    key={conference.id}
+                                    conference={{
+                                        ...conference,
+                                        name: `${conference.establishment} · ${conference.name ?? ''}`,
+                                    }}
+                                />
+                            ))}
+                        </ul>
+                    </section>
+                )}
 
                 {submissions.length > 0 && (
                     <MySubmissions submissions={submissions} />

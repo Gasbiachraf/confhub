@@ -2,6 +2,8 @@ import { TextField } from '@/components/admin/field';
 import type { FormErrors } from '@/types/admin';
 
 export type ConferenceDates = {
+    /** Optional, and only offered once the conference exists. */
+    abstract_deadline?: string | null;
     submission_deadline: string;
     notification_date: string;
     final_version_deadline: string;
@@ -10,7 +12,7 @@ export type ConferenceDates = {
 };
 
 /**
- * The five key dates, in the order they happen, grouped by who they
+ * The key dates, in the order they happen, grouped by who they
  * concern: the call for papers, then the event.
  */
 export default function DateFields({
@@ -26,15 +28,17 @@ export default function DateFields({
         name: keyof ConferenceDates,
         label: string,
         hint?: string,
+        optional = false,
     ) => (
         <TextField
             id={name}
             type="date"
             label={label}
             hint={hint}
-            value={data[name]}
+            value={data[name] ?? ''}
             error={errors[name]}
-            required
+            optional={optional}
+            required={!optional}
             onChange={(event) => onChange(name, event.target.value)}
         />
     );
@@ -62,6 +66,16 @@ export default function DateFields({
                         'Dépôt de la version corrigée.',
                     )}
                 </div>
+                {data.abstract_deadline !== undefined && (
+                    <div className="grid gap-4 sm:grid-cols-3">
+                        {field(
+                            'abstract_deadline',
+                            'Date limite des résumés',
+                            'À remplir seulement si le résumé doit arriver avant l’article complet.',
+                            true,
+                        )}
+                    </div>
+                )}
             </fieldset>
             <fieldset className="grid gap-4">
                 <legend className="mb-3 font-medium">La conférence</legend>

@@ -6,7 +6,12 @@ use App\Enums\CommitteeType;
 use App\Enums\ConferenceStatus;
 use App\Enums\EstablishmentRole;
 use App\Enums\FeeCategory;
+use App\Enums\PartnerKind;
+use App\Enums\PresentationType;
+use App\Enums\Publisher;
 use App\Enums\Recommendation;
+use App\Enums\ReviewCriterion;
+use App\Enums\RevisionKind;
 use App\Enums\SessionType;
 use App\Enums\SubmissionStatus;
 use App\Models\Conference;
@@ -71,7 +76,35 @@ class DemoConferenceSeeder extends Seeder
             'accent_color' => '#0F5B6E',
             'currency' => 'MAD',
             'contact_email' => 'contact@example.com',
+            'max_pages' => 8,
+            'guidelines' => [
+                'fr' => "Rédigez l'article en français ou en anglais, sur deux colonnes.\n\nPour l'évaluation en simple aveugle, laissez vos noms et vos affiliations.",
+                'en' => "Write the paper in French or English, in two columns.\n\nReviews are single blind: keep your names and affiliations.",
+            ],
+            'copyright_required' => true,
+            'copyright_publisher' => Publisher::Other,
+            'registration_open' => true,
+            'registration_closes_on' => '2027-05-10',
+            'registration_note' => [
+                'fr' => 'Exemple de démonstration : indiquez ici vos coordonnées bancaires et la référence à rappeler.',
+                'en' => 'Demo example: give your bank details here, and the reference to quote.',
+            ],
+            'offers_online' => true,
+            'early_until' => '2027-04-15',
+            'second_currency' => 'EUR',
+            'member_organisation' => 'Société savante (démo)',
+            'member_discount' => 20,
+            'in_person_extra' => 500,
+            'second_in_person_extra' => 50,
+            'signatory_name' => 'Pr. Salma Bennani',
+            'signatory_role' => "Présidente du comité d'organisation",
         ]);
+
+        $coOrganiser = User::factory()->create([
+            'name' => 'Imane Tahiri (démo)',
+            'email' => 'organiser@example.com',
+        ]);
+        $conference->addOrganiser($coOrganiser);
 
         $topics = [
             ['Modélisation mathématique et simulation numérique', 'Mathematical modelling and numerical simulation', 'Équations aux dérivées partielles, optimisation, calcul scientifique.', 'Partial differential equations, optimisation, scientific computing.'],
@@ -91,15 +124,19 @@ class DemoConferenceSeeder extends Seeder
         }
 
         $fees = [
-            [FeeCategory::Student, 1500, 'Doctorants et étudiants en master, sur présentation de la carte d\'étudiant.', 'PhD and master\'s students, on presentation of a student card.'],
-            [FeeCategory::Researcher, 2500, 'Enseignants-chercheurs et chercheurs d\'établissements publics ou privés.', 'Faculty members and researchers from public or private institutions.'],
-            [FeeCategory::Industrial, 4000, 'Participants issus d\'une entreprise.', 'Participants attending on behalf of a company.'],
+            [FeeCategory::Student, [1500, 2000, 150, 200], 'Doctorants et étudiants en master, sur présentation de la carte d\'étudiant.', 'PhD and master\'s students, on presentation of a student card.'],
+            [FeeCategory::Researcher, [2500, 3000, 250, 300], 'Enseignants-chercheurs et chercheurs d\'établissements publics ou privés.', 'Faculty members and researchers from public or private institutions.'],
+            [FeeCategory::Industrial, [4000, 4500, 400, 450], 'Participants issus d\'une entreprise.', 'Participants attending on behalf of a company.'],
+            [FeeCategory::International, [4500, 5000, 420, 470], 'Participants venant d\'un établissement hors du Maroc.', 'Participants from an institution outside Morocco.'],
         ];
 
-        foreach ($fees as $position => [$category, $amount, $fr, $en]) {
+        foreach ($fees as $position => [$category, $prices, $fr, $en]) {
             $conference->fees()->create([
                 'category' => $category,
-                'amount' => $amount,
+                'amount' => $prices[0],
+                'late_amount' => $prices[1],
+                'second_amount' => $prices[2],
+                'second_late_amount' => $prices[3],
                 'description' => ['fr' => $fr, 'en' => $en],
                 'position' => $position,
             ]);
@@ -202,25 +239,63 @@ class DemoConferenceSeeder extends Seeder
             ]);
         }
 
+        $this->seedHighlights($conference);
         $this->seedCallForPapers($conference);
     }
 
+    private function seedHighlights(Conference $conference): void
+    {
+        $conference->speakers()->createMany([
+            [
+                'name' => 'Pr. Laurent Mercier',
+                'affiliation' => 'Université (démo), Lyon',
+                'country' => 'France',
+                'talk_title' => ['fr' => 'Modéliser l\'incertitude dans les systèmes énergétiques', 'en' => 'Modelling uncertainty in energy systems'],
+                'bio' => ['fr' => 'Travaille sur la quantification des incertitudes et la prévision de la production renouvelable.', 'en' => 'Works on uncertainty quantification and renewable production forecasting.'],
+                'position' => 0,
+            ],
+            [
+                'name' => 'Pr. Nadia Cherkaoui',
+                'affiliation' => 'Université (démo), Fès',
+                'country' => 'Maroc',
+                'talk_title' => ['fr' => 'Des modèles de langue pour l\'arabe et la darija', 'en' => 'Language models for Arabic and Darija'],
+                'bio' => ['fr' => 'Construit des ressources linguistiques ouvertes pour les langues peu dotées.', 'en' => 'Builds open language resources for low-resource languages.'],
+                'position' => 1,
+            ],
+        ]);
+
+        $conference->specialSessions()->create([
+            'title' => ['fr' => 'Intelligence artificielle frugale', 'en' => 'Frugal artificial intelligence'],
+            'description' => ['fr' => 'Modèles compacts, apprentissage avec peu de données et coût énergétique du calcul.', 'en' => 'Compact models, learning from little data and the energy cost of computing.'],
+            'chair' => 'Dr. Yassine Mansouri',
+            'chair_affiliation' => 'Université (démo), Agadir',
+            'contact_email' => 'session@example.com',
+            'position' => 0,
+        ]);
+
+        $conference->partners()->createMany([
+            ['name' => 'Faculté des Sciences et Techniques (démo)', 'kind' => PartnerKind::Organiser, 'position' => 0],
+            ['name' => 'Société savante (démo)', 'kind' => PartnerKind::Technical, 'position' => 1],
+            ['name' => 'Entreprise partenaire (démo)', 'kind' => PartnerKind::Sponsor, 'position' => 2],
+        ]);
+    }
+
     /**
-     * Two reviewers, one author and four papers, one at each stage of the
+     * Two reviewers, one author and five papers, one at each stage of the
      * cycle. Every account's password is "password".
      */
     private function seedCallForPapers(Conference $conference): void
     {
         $reviewers = [
-            User::factory()->create(['name' => 'Karim Benali (démo)', 'email' => 'reviewer@example.com']),
-            User::factory()->create(['name' => 'Nadia Alaoui (démo)', 'email' => 'reviewer2@example.com']),
+            User::factory()->create(['name' => 'Karim Benali (démo)', 'email' => 'reviewer@example.com', 'affiliation' => 'Université (démo), Rabat', 'expertise' => 'réseaux récurrents, optimisation, énergie']),
+            User::factory()->create(['name' => 'Nadia Alaoui (démo)', 'email' => 'reviewer2@example.com', 'affiliation' => 'Université (démo), Fès', 'expertise' => 'darija, traitement automatique des langues, classification']),
         ];
 
         foreach ($reviewers as $reviewer) {
             $conference->addReviewer($reviewer);
         }
 
-        $author = User::factory()->create(['name' => 'Youssef Amrani (démo)', 'email' => 'author@example.com']);
+        $author = User::factory()->create(['name' => 'Youssef Amrani (démo)', 'email' => 'author@example.com', 'affiliation' => 'Université de démonstration']);
         $topics = $conference->topics()->pluck('id');
 
         $papers = [
@@ -237,6 +312,10 @@ class DemoConferenceSeeder extends Seeder
                 [0, 2, Recommendation::Reject, 'Le corpus est trop petit pour soutenir les conclusions, et la méthode n’est pas comparée à l’état de l’art.'],
                 [1, 2, Recommendation::Reject, 'Sujet intéressant mais protocole expérimental insuffisamment décrit.'],
             ]],
+            ['Détection d’anomalies dans les réseaux d’irrigation connectés', SubmissionStatus::RevisionRequested, [
+                [0, 3, Recommendation::MajorRevision, 'Le problème est important, mais l’évaluation repose sur un seul site. Ajouter un second jeu de mesures.'],
+                [1, 4, Recommendation::MinorRevision, 'Bonne base. Préciser le choix des seuils et relire la section 3.'],
+            ]],
         ];
 
         foreach ($papers as $index => [$title, $status, $reviews]) {
@@ -249,14 +328,17 @@ class DemoConferenceSeeder extends Seeder
                 'number' => $index + 1,
                 'title' => $title,
                 'abstract' => 'Résumé de démonstration. Cet article fictif sert à montrer le cycle de soumission : enregistrement, évaluation par deux membres du comité de lecture, puis décision du comité d’organisation.',
-                'keywords' => 'démonstration, cycle de soumission',
+                'keywords' => 'démonstration, évaluation, cycle de soumission',
                 'authors' => [
-                    ['name' => $author->name, 'email' => $author->email, 'affiliation' => 'Université de démonstration'],
+                    ['name' => $author->name, 'email' => $author->email, 'affiliation' => 'Université de démonstration', 'corresponding' => true],
                     ['name' => 'Salma Idrissi (démo)', 'email' => 'salma.idrissi@example.com', 'affiliation' => 'École de démonstration'],
                 ],
                 'status' => $status,
                 'locale' => 'fr',
                 'file_path' => $path,
+                'pages' => 1,
+                'originality_accepted_at' => now(),
+                'presentation' => PresentationType::Oral,
                 'decided_at' => $status->isDecided() ? now() : null,
                 'decision_message' => $status === SubmissionStatus::Accepted ? 'Merci de tenir compte des remarques des évaluateurs dans la version finale.' : null,
             ]);
@@ -268,7 +350,21 @@ class DemoConferenceSeeder extends Seeder
                     'score' => $score,
                     'recommendation' => $recommendation,
                     'comments' => $comments,
-                    'submitted_at' => $score ? now() : null,
+                    // Without a score, the review is still to be written.
+                    ...($score === null ? [] : [
+                        'criteria' => array_fill_keys(array_column(ReviewCriterion::cases(), 'value'), $score),
+                        'confidence' => 4,
+                        'submitted_at' => now(),
+                    ]),
+                ]);
+            }
+
+            if ($status === SubmissionStatus::RevisionRequested) {
+                $submission->revisions()->create([
+                    'round' => 1,
+                    'kind' => RevisionKind::Major,
+                    'message' => 'Merci de répondre à chaque remarque et de compléter l’évaluation.',
+                    'due_on' => '2027-03-10',
                 ]);
             }
         }

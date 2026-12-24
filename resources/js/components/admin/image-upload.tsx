@@ -18,6 +18,7 @@ export default function ImageUpload({
     disabledReason,
     className,
     aspect = 'aspect-[16/7]',
+    fit = 'cover',
 }: {
     label: string;
     hint?: string;
@@ -26,6 +27,8 @@ export default function ImageUpload({
     disabledReason?: string;
     className?: string;
     aspect?: string;
+    /** "contain" shows the whole image, for logos. */
+    fit?: 'cover' | 'contain';
 }) {
     const id = useId();
     const [error, setError] = useState<string>();
@@ -63,7 +66,12 @@ export default function ImageUpload({
                     <img
                         src={image}
                         alt=""
-                        className="absolute inset-0 size-full object-cover"
+                        className={cn(
+                            'absolute inset-0 size-full',
+                            fit === 'cover'
+                                ? 'object-cover'
+                                : 'bg-white object-contain p-3',
+                        )}
                     />
                 ) : (
                     <ImageIcon

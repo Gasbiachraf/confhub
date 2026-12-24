@@ -11,14 +11,23 @@ class ConferencePolicy
     /** See a conference site before it is published. */
     public function preview(User $user, Conference $conference): bool
     {
-        return $conference->establishment->hasMember($user);
+        return $conference->isManagedBy($user);
     }
 
     /**
-     * Edit a conference. Outsiders get a 404, not a 403, so conference ids
-     * from other establishments cannot be probed.
+     * Run a conference: members of the establishment and invited
+     * co-organisers. Outsiders get a 404, not a 403, so conference ids from
+     * other establishments cannot be probed.
      */
     public function update(User $user, Conference $conference): Response
+    {
+        return $conference->isManagedBy($user)
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /** Choosing the co-organisers stays with the establishment itself. */
+    public function manageTeam(User $user, Conference $conference): Response
     {
         return $conference->establishment->hasMember($user)
             ? Response::allow()

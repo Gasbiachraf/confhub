@@ -28,6 +28,10 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        return [
+            ...$this->profileRules($this->user()->id),
+            'affiliation' => ['nullable', 'string', 'max:200'],
+            'expertise' => ['nullable', 'string', 'max:500'],
+        ];
     }
 }

@@ -8,6 +8,7 @@ use App\Models\Concerns\HasTranslations;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['day', 'starts_at', 'ends_at', 'type', 'title', 'speaker', 'location', 'description'])]
 class ProgrammeSession extends Model
@@ -23,6 +24,16 @@ class ProgrammeSession extends Model
             'location' => Translatable::class,
             'description' => Translatable::class,
         ];
+    }
+
+    /**
+     * Accepted papers presented in this session, in order.
+     *
+     * @return HasMany<Submission, $this>
+     */
+    public function papers(): HasMany
+    {
+        return $this->hasMany(Submission::class)->orderBy('session_position')->orderBy('number');
     }
 
     /** @return BelongsTo<Conference, $this> */

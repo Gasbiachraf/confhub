@@ -2,12 +2,19 @@
 
 namespace App\Http\Controllers\Conference;
 
+use App\Enums\CopyrightStatus;
+use App\Enums\PresentationType;
+use App\Enums\RevisionKind;
 use App\Enums\SubmissionStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Conference;
+use App\Models\Review;
 use App\Models\Submission;
-use App\Models\Topic;
-use App\Notifications\SubmissionReceived;
+use App\Notifications\ConferenceMail;
 use App\Support\ConferencePresenter;
+use App\Support\Pdf\PdfPages;
+use App\Support\PrivateFile;
+use App\Support\SubmissionForm;
 use App\Support\SubmissionPresenter;
 use App\Tenancy\Tenant;
 use Illuminate\Http\RedirectResponse;
@@ -15,23 +22,19 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
-use Throwable;
 
 /**
  * The author's side, on the conference site and in its language: submit a
- * paper, follow it, withdraw it, upload the final version.
+ * paper, correct it, follow it, revise it, withdraw it, and send the final
+ * version with its copyright form.
  *
  * Papers are always looked up through the current conference and the
  * current user, so another author's paper is a 404.
  */
 class SubmissionController extends Controller
 {
-    /** Largest PDF accepted, in kilobytes. */
-    public const MAX_PDF_KB = 10240;
-
     public function __construct(private Tenant $tenant) {}
 
     public function create(Request $request): Response
@@ -41,10 +44,9 @@ class SubmissionController extends Controller
 
         return Inertia::render('conference/submit', [
             'open' => $conference->acceptsSubmissions(),
-            'deadline' => $conference->submission_deadline->toDateString(),
-            'topics' => ConferencePresenter::topics($conference),
-            'author' => ['name' => $user->name, 'email' => $user->email],
-            'maxFileKb' => self::MAX_PDF_KB,
+            ...self::formProps($conference),
+            'author' => ['name' => $user->name, 'email' => $user->email, 'affiliation' => $user->affiliation],
+            'paper' => null,
         ]);
     }
 
@@ -58,55 +60,37 @@ class SubmissionController extends Controller
             return redirect($conference->path().'/submit');
         }
 
-        $data = $request->validate([
-            'topic_id' => ['required', 'integer', Rule::exists(Topic::class, 'id')->where('conference_id', $conference->id)],
-            'title' => ['required', 'string', 'max:250'],
-            'abstract' => ['required', 'string', 'min:100', 'max:3000'],
-            'keywords' => ['nullable', 'string', 'max:255'],
-            'authors' => ['required', 'array', 'min:1', 'max:12'],
-            'authors.*.name' => ['required', 'string', 'max:160'],
-            'authors.*.email' => ['required', 'email', 'max:160', 'distinct:ignore_case'],
-            'authors.*.affiliation' => ['nullable', 'string', 'max:200'],
-            'paper' => ['required', 'file', 'mimes:pdf', 'max:'.self::MAX_PDF_KB],
-        ]);
+        $data = SubmissionForm::validate($request, $conference, $request->user());
+        $submission = SubmissionForm::create($conference, $request->user(), $data, app()->getLocale());
 
-        $path = $request->file('paper')->store("submissions/{$conference->id}", 'local');
+        return $this->back($submission, 'received');
+    }
 
-        try {
-            $submission = DB::transaction(function () use ($conference, $data, $path, $request) {
-                // Numbers are per conference and never reused.
-                $number = (int) $conference->submissions()->lockForUpdate()->max('number') + 1;
+    public function edit(Request $request, string $submission): Response|RedirectResponse
+    {
+        $paper = $this->find($request, $submission);
 
-                $submission = $conference->submissions()->create([
-                    'user_id' => $request->user()->id,
-                    'topic_id' => $data['topic_id'],
-                    'number' => $number,
-                    'title' => $data['title'],
-                    'abstract' => $data['abstract'],
-                    'keywords' => $data['keywords'] ?? null,
-                    'authors' => collect($data['authors'])->map(fn (array $author) => [
-                        'name' => $author['name'],
-                        'email' => $author['email'],
-                        'affiliation' => $author['affiliation'] ?? null,
-                    ])->values()->all(),
-                    'status' => SubmissionStatus::Submitted,
-                    'locale' => app()->getLocale(),
-                    'file_path' => $path,
-                ]);
-
-                $request->user()->notify(new SubmissionReceived($submission));
-
-                return $submission;
-            });
-        } catch (Throwable $exception) {
-            Storage::disk('local')->delete($path);
-
-            throw $exception;
+        if (! $request->user()->can('edit', $paper)) {
+            return redirect($this->tenant->conference()->path().'/submissions/'.$paper->id);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('submissions.flash.received')]);
+        return Inertia::render('conference/submit', [
+            'open' => true,
+            ...self::formProps($this->tenant->conference()),
+            'author' => null,
+            'paper' => SubmissionPresenter::editable($paper),
+        ]);
+    }
 
-        return redirect($conference->path().'/submissions/'.$submission->id);
+    public function update(Request $request, string $submission): RedirectResponse
+    {
+        $paper = $this->find($request, $submission);
+        Gate::authorize('edit', $paper);
+
+        $conference = $this->tenant->conference();
+        SubmissionForm::update($conference, $paper, SubmissionForm::validate($request, $conference, $request->user(), $paper));
+
+        return $this->back($paper, 'updated');
     }
 
     public function index(Request $request): Response
@@ -134,13 +118,23 @@ class SubmissionController extends Controller
     {
         $conference = $this->tenant->conference();
         $paper = $this->find($request, $submission);
+        $user = $request->user();
 
         return Inertia::render('conference/submission', [
             'submission' => SubmissionPresenter::forAuthor($paper),
             'keyDates' => ConferencePresenter::keyDates($conference),
-            'canWithdraw' => $request->user()->can('withdraw', $paper),
-            'canUploadFinal' => $request->user()->can('uploadFinal', $paper),
-            'maxFileKb' => self::MAX_PDF_KB,
+            'can' => [
+                'edit' => $user->can('edit', $paper),
+                'withdraw' => $user->can('withdraw', $paper),
+                'revise' => $user->can('revise', $paper),
+                'uploadFinal' => $user->can('uploadFinal', $paper),
+                'uploadCopyright' => $user->can('uploadCopyright', $paper),
+            ],
+            'copyright' => $conference->copyright_required && $paper->status === SubmissionStatus::Accepted
+                ? SubmissionPresenter::copyright($paper, $user)
+                : null,
+            'maxFileKb' => SubmissionForm::MAX_PDF_KB,
+            'pageLimits' => ['min' => $conference->min_pages, 'max' => $conference->max_pages],
         ]);
     }
 
@@ -151,23 +145,79 @@ class SubmissionController extends Controller
 
         $paper->moveTo(SubmissionStatus::Withdrawn);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('submissions.flash.withdrawn')]);
+        return $this->back($paper, 'withdrawn');
+    }
 
-        return redirect($this->tenant->conference()->path().'/submissions/'.$paper->id);
+    /**
+     * The revised paper. A major revision opens a new round with the same
+     * reviewers; a minor one is checked by the organisers.
+     */
+    public function revise(Request $request, string $submission): RedirectResponse
+    {
+        $conference = $this->tenant->conference();
+        $paper = $this->find($request, $submission);
+
+        if ($paper->openRevision()?->isLate()) {
+            return $this->back($paper, 'late', 'error');
+        }
+
+        Gate::authorize('revise', $paper);
+
+        $data = $request->validate([
+            'paper' => SubmissionForm::pdfRules($conference),
+            'response' => ['required', 'string', 'min:20', 'max:10000'],
+        ]);
+
+        $path = PrivateFile::store($data['paper'], "submissions/{$conference->id}");
+        $pages = PdfPages::count($data['paper']->getRealPath());
+
+        DB::transaction(function () use ($paper, $data, $path, $pages) {
+            $revision = $paper->openRevision();
+            $revision->update([
+                'previous_file_path' => $paper->file_path,
+                'response' => $data['response'],
+                'submitted_at' => now(),
+            ]);
+
+            $reviewed = $paper->currentReviews()->filter(fn (Review $review) => $review->isSubmitted());
+            $paper->fill(['file_path' => $path, 'pages' => $pages, 'round' => $paper->round + 1]);
+            $paper->moveTo(SubmissionStatus::UnderReview);
+
+            if ($revision->kind !== RevisionKind::Major) {
+                return;
+            }
+
+            foreach ($reviewed as $previous) {
+                $review = $paper->reviews()->create([
+                    'user_id' => $previous->user_id,
+                    'assigned_by' => $previous->assigned_by,
+                    'round' => $paper->round,
+                    'due_on' => today()->addWeeks(2),
+                ]);
+                $review->setRelation('submission', $paper);
+                $previous->user->notify(ConferenceMail::forReviewer('review_round', $review));
+            }
+        });
+
+        return $this->back($paper, 'revised');
     }
 
     public function uploadFinal(Request $request, string $submission): RedirectResponse
     {
+        $conference = $this->tenant->conference();
         $paper = $this->find($request, $submission);
-        Gate::authorize('uploadFinal', $paper);
 
-        $request->validate([
-            'paper' => ['required', 'file', 'mimes:pdf', 'max:'.self::MAX_PDF_KB],
-        ]);
+        if ($paper->status === SubmissionStatus::Accepted && ! $conference->acceptsFinalVersions()) {
+            return $this->back($paper, 'late', 'error');
+        }
+
+        Gate::authorize('uploadFinal', $paper);
+        $request->validate(['paper' => SubmissionForm::pdfRules($conference)]);
 
         $previous = $paper->final_file_path;
         $paper->update([
-            'final_file_path' => $request->file('paper')->store("submissions/{$paper->conference_id}/final", 'local'),
+            'final_file_path' => PrivateFile::store($request->file('paper'), "submissions/{$conference->id}/final"),
+            'final_pages' => PdfPages::count($request->file('paper')->getRealPath()),
             'final_submitted_at' => now(),
         ]);
 
@@ -175,7 +225,59 @@ class SubmissionController extends Controller
             Storage::disk('local')->delete($previous);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('submissions.flash.final_uploaded')]);
+        return $this->back($paper, 'final_uploaded');
+    }
+
+    public function uploadCopyright(Request $request, string $submission): RedirectResponse
+    {
+        $conference = $this->tenant->conference();
+        $paper = $this->find($request, $submission);
+        Gate::authorize('uploadCopyright', $paper);
+
+        $request->validate(['form' => ['required', 'file', 'mimes:pdf', 'max:'.SubmissionForm::MAX_PDF_KB]]);
+
+        $previous = $paper->copyright_path;
+        $paper->update([
+            'copyright_path' => PrivateFile::store($request->file('form'), "submissions/{$conference->id}/copyright"),
+            'copyright_status' => CopyrightStatus::Pending,
+            'copyright_note' => null,
+            'copyright_submitted_at' => now(),
+        ]);
+
+        if ($previous) {
+            Storage::disk('local')->delete($previous);
+        }
+
+        return $this->back($paper, 'copyright');
+    }
+
+    /**
+     * What the paper form needs, shared with the organisers' own version.
+     *
+     * @return array<string, mixed>
+     */
+    public static function formProps(Conference $conference): array
+    {
+        return [
+            'deadline' => ($conference->abstract_deadline ?? $conference->submission_deadline)->toDateString(),
+            // Set only when the PDF may come after the abstract.
+            'paperDeadline' => $conference->abstract_deadline ? $conference->submission_deadline->toDateString() : null,
+            'topics' => ConferencePresenter::topics($conference),
+            'specialSessions' => ConferencePresenter::specialSessions($conference),
+            'presentations' => collect(PresentationType::cases())
+                ->reject(fn (PresentationType $type) => $type === PresentationType::Online && ! $conference->offers_online)
+                ->map(fn (PresentationType $type) => $type->value)
+                ->values(),
+            'rules' => ConferencePresenter::paperRules($conference),
+            'maxFileKb' => SubmissionForm::MAX_PDF_KB,
+            'maxAnnexes' => SubmissionForm::MAX_ANNEXES,
+            'annexTypes' => SubmissionForm::ANNEX_TYPES,
+        ];
+    }
+
+    private function back(Submission $paper, string $message, string $type = 'success'): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => $type, 'message' => __("submissions.flash.{$message}")]);
 
         return redirect($this->tenant->conference()->path().'/submissions/'.$paper->id);
     }
@@ -185,7 +287,7 @@ class SubmissionController extends Controller
     {
         $submission = $this->tenant->conference()->submissions()
             ->where('user_id', $request->user()->id)
-            ->with(['topic', 'reviews'])
+            ->with(['topic', 'specialSession', 'reviews', 'annexes', 'revisions'])
             ->findOrFail((int) $id);
 
         $submission->setRelation('conference', $this->tenant->conference());

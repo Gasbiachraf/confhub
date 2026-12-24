@@ -16,8 +16,9 @@ use Illuminate\Support\Str;
  * @property string $email
  * @property ConferenceRole $role
  * @property Carbon|null $accepted_at
+ * @property Carbon|null $declined_at
  */
-#[Fillable(['email', 'role', 'token_hash', 'invited_by', 'accepted_at'])]
+#[Fillable(['email', 'role', 'name', 'expertise', 'token_hash', 'invited_by', 'accepted_at', 'declined_at', 'decline_reason'])]
 #[Hidden(['token_hash'])]
 class ConferenceInvitation extends Model
 {
@@ -26,6 +27,7 @@ class ConferenceInvitation extends Model
         return [
             'role' => ConferenceRole::class,
             'accepted_at' => 'datetime',
+            'declined_at' => 'datetime',
         ];
     }
 
@@ -33,6 +35,12 @@ class ConferenceInvitation extends Model
     public function conference(): BelongsTo
     {
         return $this->belongsTo(Conference::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function inviter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'invited_by');
     }
 
     /**

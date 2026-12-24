@@ -18,21 +18,82 @@ export type ConferenceSummary = {
     startsOn: string;
     endsOn: string;
     submissionsOpen: boolean;
+    registrationOpen: boolean;
+    hasSpeakers: boolean;
+    hasGuidelines: boolean;
     establishment: { name: string; website: string | null };
 };
 
 export type KeyDate = {
-    key: 'submission' | 'notification' | 'finalVersion' | 'event';
+    key: 'abstract' | 'submission' | 'notification' | 'finalVersion' | 'event';
     date: string;
 };
 
 export type Topic = { id: number; name: string; description: string | null };
 
+export type FeeCategory =
+    | 'student'
+    | 'researcher'
+    | 'industrial'
+    | 'international';
+
 export type Fee = {
     id: number;
-    category: 'student' | 'researcher' | 'industrial';
+    category: FeeCategory;
     amount: number;
+    /** After the early-bird date; null keeps the same price. */
+    lateAmount: number | null;
+    secondAmount: number | null;
+    secondLateAmount: number | null;
     description: string | null;
+};
+
+/** What changes the price a participant pays (ConferencePresenter::feeRules). */
+export type FeeRules = {
+    currency: string;
+    secondCurrency: string | null;
+    earlyUntil: string | null;
+    late: boolean;
+    memberOrganisation: string | null;
+    memberDiscount: number | null;
+    offersOnline: boolean;
+    inPersonExtra: number | null;
+    secondInPersonExtra: number | null;
+};
+
+export type PaperRules = {
+    minPages: number | null;
+    maxPages: number | null;
+    guidelines: string | null;
+    templateUrl: string | null;
+    templateName: string | null;
+};
+
+export type Speaker = {
+    id: number;
+    name: string;
+    affiliation: string | null;
+    country: string | null;
+    talkTitle: string | null;
+    bio: string | null;
+    image: string | null;
+};
+
+export type Partner = {
+    id: number;
+    name: string;
+    kind: 'organiser' | 'technical' | 'sponsor';
+    website: string | null;
+    image: string | null;
+};
+
+export type SpecialSession = {
+    id: number;
+    title: string;
+    description: string | null;
+    chair: string | null;
+    chairAffiliation: string | null;
+    contactEmail: string | null;
 };
 
 export type CommitteeMember = {
@@ -58,6 +119,7 @@ export type ProgrammeSession = {
     speaker: string | null;
     location: string | null;
     description: string | null;
+    papers: { id: number; title: string; authors: string }[];
 };
 
 export type ProgrammeDay = { date: string; sessions: ProgrammeSession[] };

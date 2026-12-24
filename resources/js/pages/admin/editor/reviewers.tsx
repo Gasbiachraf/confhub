@@ -1,9 +1,12 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Mail, UserMinus } from 'lucide-react';
+import { UserMinus } from 'lucide-react';
 import ReviewersController from '@/actions/App/Http/Controllers/Admin/Editor/ReviewersController';
-import { TextField } from '@/components/admin/field';
+import { Field } from '@/components/admin/field';
+import InvitationList from '@/components/admin/invitation-list';
+import type { PendingInvitation } from '@/components/admin/invitation-list';
+import InviteForm from '@/components/admin/invite-form';
 import { Button } from '@/components/ui/button';
-import { formatAdminDay } from '@/lib/admin';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { EditorSummary } from '@/types/admin';
 import type { ReviewMode } from '@/types/submissions';
@@ -12,12 +15,13 @@ type Reviewer = {
     id: number;
     name: string;
     email: string;
+    affiliation: string | null;
+    expertise: string | null;
     assigned: number;
     done: number;
+    declined: number;
     late: number;
 };
-
-type Invitation = { id: number; email: string; sentAt: string | null };
 
 const modes: { value: ReviewMode; label: string; detail: string }[] = [
     {
@@ -32,40 +36,154 @@ const modes: { value: ReviewMode; label: string; detail: string }[] = [
     },
 ];
 
-function InviteForm({ editor }: { editor: EditorSummary }) {
-    const form = useForm({ email: '' });
+type ImportRow = {
+    name: string;
+    email: string;
+    expertise: string;
+    state: 'ready' | 'invited' | 'member' | 'duplicate' | 'invalid';
+};
+
+const importStates: Record<ImportRow['state'], string> = {
+    ready: 'À inviter',
+    invited: 'Déjà invité',
+    member: 'Déjà membre',
+    duplicate: 'En double dans le fichier',
+    invalid: 'Adresse incorrecte',
+};
+
+/** Reads a list first; nobody is emailed until the organiser confirms it. */
+function ImportSection({
+    editor,
+    rows,
+}: {
+    editor: EditorSummary;
+    rows: ImportRow[] | null;
+}) {
+    const form = useForm<{ file: File | null }>({ file: null });
+    const url = ReviewersController.previewImport.url(editor.id);
+
+    if (!rows) {
+        return (
+            <form
+                noValidate
+                className="grid gap-3 rounded-lg border bg-card p-4"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.post(url, {
+                        forceFormData: true,
+                        preserveScroll: true,
+                    });
+                }}
+            >
+                <Field
+                    id="import-file"
+                    label="Importer une liste"
+                    hint="Fichier Excel (.xlsx) ou CSV avec les colonnes Nom, E-mail et, si possible, Expertise. Vous vérifierez la liste avant tout envoi."
+                    error={form.errors.file}
+                >
+                    <Input
+                        id="import-file"
+                        type="file"
+                        accept=".xlsx,.csv,.txt"
+                        aria-describedby="import-file-hint"
+                        onChange={(event) =>
+                            form.setData(
+                                'file',
+                                event.target.files?.[0] ?? null,
+                            )
+                        }
+                    />
+                </Field>
+                <Button
+                    type="submit"
+                    variant="outline"
+                    className="w-fit"
+                    disabled={!form.data.file || form.processing}
+                >
+                    Vérifier la liste
+                </Button>
+            </form>
+        );
+    }
+
+    const ready = rows.filter((row) => row.state === 'ready').length;
 
     return (
-        <form
-            noValidate
-            className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-start"
-            onSubmit={(event) => {
-                event.preventDefault();
-                form.post(ReviewersController.invite.url(editor.id), {
-                    preserveScroll: true,
-                    onSuccess: () => form.reset(),
-                });
-            }}
+        <section
+            aria-labelledby="import"
+            className="grid gap-4 rounded-lg border bg-card p-4"
         >
-            <TextField
-                id="invite-email"
-                label="Adresse e-mail"
-                type="email"
-                autoComplete="off"
-                placeholder="prenom.nom@universite.ma"
-                value={form.data.email}
-                error={form.errors.email}
-                onChange={(event) => form.setData('email', event.target.value)}
-            />
-            <Button
-                type="submit"
-                className="sm:mt-[1.375rem]"
-                disabled={form.processing}
-            >
-                <Mail className="size-4" aria-hidden="true" />
-                Inviter
-            </Button>
-        </form>
+            <div>
+                <h3 id="import" className="font-semibold">
+                    Vérifiez la liste importée
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                    {ready === 0
+                        ? 'Aucune nouvelle personne à inviter.'
+                        : `${ready} invitation${ready > 1 ? 's' : ''} à envoyer sur ${rows.length} ligne${rows.length > 1 ? 's' : ''}.`}
+                </p>
+            </div>
+            <div className="max-h-96 overflow-auto rounded-md border">
+                <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-muted text-start">
+                        <tr>
+                            <th className="p-2 text-start font-medium">Nom</th>
+                            <th className="p-2 text-start font-medium">
+                                E-mail
+                            </th>
+                            <th className="p-2 text-start font-medium">
+                                Expertise
+                            </th>
+                            <th className="p-2 text-start font-medium">État</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                        {rows.map((row, index) => (
+                            <tr
+                                key={index}
+                                className={
+                                    row.state === 'ready'
+                                        ? undefined
+                                        : 'text-muted-foreground'
+                                }
+                            >
+                                <td className="p-2">{row.name}</td>
+                                <td className="p-2">{row.email}</td>
+                                <td className="p-2">{row.expertise}</td>
+                                <td className="p-2 whitespace-nowrap">
+                                    {importStates[row.state]}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            <div className="flex flex-wrap gap-2">
+                <Button
+                    disabled={ready === 0}
+                    onClick={() =>
+                        router.put(
+                            ReviewersController.confirmImport.url(editor.id),
+                            {},
+                            { preserveScroll: true },
+                        )
+                    }
+                >
+                    Envoyer {ready} invitation{ready > 1 ? 's' : ''}
+                </Button>
+                <Button
+                    variant="ghost"
+                    onClick={() =>
+                        router.delete(
+                            ReviewersController.cancelImport.url(editor.id),
+                            { preserveScroll: true },
+                        )
+                    }
+                >
+                    Annuler l’import
+                </Button>
+            </div>
+        </section>
     );
 }
 
@@ -138,11 +256,14 @@ export default function Reviewers({
     reviewers,
     invitations,
     reviewMode,
+    import: importRows,
 }: {
     editor: EditorSummary;
     reviewers: Reviewer[];
-    invitations: Invitation[];
+    invitations: PendingInvitation[];
     reviewMode: ReviewMode;
+    /** A list that was read and waits for the organiser's go-ahead. */
+    import: ImportRow[] | null;
 }) {
     return (
         <>
@@ -159,7 +280,10 @@ export default function Reviewers({
                             et l’acceptent avec leur compte.
                         </p>
                     </div>
-                    <InviteForm editor={editor} />
+                    <InviteForm
+                        url={ReviewersController.invite.url(editor.id)}
+                    />
+                    <ImportSection editor={editor} rows={importRows} />
                 </div>
 
                 <section aria-labelledby="members" className="grid gap-3">
@@ -187,6 +311,13 @@ export default function Reviewers({
                                         </p>
                                         <p className="truncate text-sm text-muted-foreground">
                                             {reviewer.email}
+                                            {reviewer.affiliation &&
+                                                ` · ${reviewer.affiliation}`}
+                                        </p>
+                                        <p className="text-sm text-muted-foreground">
+                                            {reviewer.expertise
+                                                ? `Expertise : ${reviewer.expertise}`
+                                                : 'Expertise non renseignée'}
                                         </p>
                                     </div>
                                     <p className="text-sm text-muted-foreground">
@@ -195,6 +326,8 @@ export default function Reviewers({
                                         {reviewer.assigned > 1 ? 's' : ''}{' '}
                                         rendue
                                         {reviewer.done > 1 ? 's' : ''}
+                                        {reviewer.declined > 0 &&
+                                            `, ${reviewer.declined} déclinée${reviewer.declined > 1 ? 's' : ''}`}
                                         {reviewer.late > 0 && (
                                             <span className="ms-2 font-medium text-rose-700 dark:text-rose-400">
                                                 {reviewer.late} en retard
@@ -236,74 +369,16 @@ export default function Reviewers({
                     )}
                 </section>
 
-                {invitations.length > 0 && (
-                    <section aria-labelledby="pending" className="grid gap-3">
-                        <h3 id="pending" className="text-lg font-semibold">
-                            Invitations en attente
-                        </h3>
-                        <ul className="divide-y rounded-lg border">
-                            {invitations.map((invitation) => (
-                                <li
-                                    key={invitation.id}
-                                    className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4"
-                                >
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate font-medium">
-                                            {invitation.email}
-                                        </p>
-                                        {invitation.sentAt && (
-                                            <p className="text-sm text-muted-foreground">
-                                                Envoyée le{' '}
-                                                {formatAdminDay(
-                                                    invitation.sentAt.slice(
-                                                        0,
-                                                        10,
-                                                    ),
-                                                )}
-                                            </p>
-                                        )}
-                                    </div>
-                                    <div className="flex gap-2">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                router.post(
-                                                    ReviewersController.invite.url(
-                                                        editor.id,
-                                                    ),
-                                                    { email: invitation.email },
-                                                    { preserveScroll: true },
-                                                )
-                                            }
-                                        >
-                                            Renvoyer
-                                        </Button>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() =>
-                                                router.delete(
-                                                    ReviewersController.revoke.url(
-                                                        {
-                                                            conference:
-                                                                editor.id,
-                                                            invitation:
-                                                                invitation.id,
-                                                        },
-                                                    ),
-                                                    { preserveScroll: true },
-                                                )
-                                            }
-                                        >
-                                            Annuler
-                                        </Button>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-                )}
+                <InvitationList
+                    invitations={invitations}
+                    inviteUrl={ReviewersController.invite.url(editor.id)}
+                    revokeUrl={(invitation) =>
+                        ReviewersController.revoke.url({
+                            conference: editor.id,
+                            invitation,
+                        })
+                    }
+                />
 
                 <section
                     aria-labelledby="mode"

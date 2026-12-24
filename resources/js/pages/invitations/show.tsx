@@ -1,16 +1,42 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Users } from 'lucide-react';
+import { useState } from 'react';
 import InvitationController from '@/actions/App/Http/Controllers/InvitationController';
-import { Button } from '@/components/ui/button';
-import { dashboard } from '@/routes';
+import { CField } from '@/components/conference/form';
+import PlatformLayout from '@/layouts/platform-layout';
+import { formatDayRange } from '@/lib/conference';
+import { login, register } from '@/routes';
 
+const roles = {
+    reviewer: {
+        title: 'Comité de lecture de',
+        intro: 'vous invite à évaluer des articles pour',
+        detail: 'Le comité vous confiera les articles un par un. Vous recevrez un e-mail à chaque fois, et pourrez refuser un article si vous n’êtes pas disponible.',
+        accept: 'Rejoindre le comité',
+    },
+    organiser: {
+        title: 'Organisation de',
+        intro: 'vous invite à co-organiser',
+        detail: 'Vous pourrez modifier le site, suivre les soumissions, les évaluations et les inscriptions de cette conférence.',
+        accept: 'Rejoindre l’organisation',
+    },
+};
+
+/** Opens without an account, so that saying no takes one click. */
 export default function Invitation({
     token,
     invitation,
+    signedIn,
     conference,
 }: {
     token: string;
-    invitation: { email: string; accepted: boolean; matches: boolean };
+    invitation: {
+        role: 'reviewer' | 'organiser';
+        email: string;
+        accepted: boolean;
+        declined: boolean;
+        matches: boolean;
+    };
+    signedIn: boolean;
     conference: {
         acronym: string;
         name: string | null;
@@ -19,71 +45,135 @@ export default function Invitation({
         endsOn: string;
     };
 }) {
-    const form = useForm({});
-    const dates = new Intl.DateTimeFormat('fr', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-    }).formatRange(
-        new Date(`${conference.startsOn}T00:00:00Z`),
-        new Date(`${conference.endsOn}T00:00:00Z`),
+    const role = roles[invitation.role];
+    const form = useForm({ reason: '' });
+    const [declining, setDeclining] = useState(false);
+    const dates = formatDayRange(conference.startsOn, conference.endsOn, 'fr');
+
+    const answer = invitation.matches ? (
+        <button
+            type="button"
+            className="c-button c-focus"
+            disabled={form.processing}
+            onClick={() => form.post(InvitationController.accept.url(token))}
+        >
+            {role.accept}
+        </button>
+    ) : signedIn ? null : (
+        <>
+            <Link href={login()} className="c-button c-focus">
+                Se connecter pour accepter
+            </Link>
+            <Link href={register()} className="c-button-quiet c-focus">
+                Créer un compte
+            </Link>
+        </>
     );
 
     return (
-        <>
+        <PlatformLayout>
             <Head title={`Invitation - ${conference.acronym}`} />
-            <section className="mx-auto grid w-full max-w-xl gap-6 px-4 py-10">
-                <span className="grid size-12 place-items-center rounded-full bg-muted">
-                    <Users className="size-6" aria-hidden="true" />
-                </span>
+            <div className="mx-auto grid w-full max-w-2xl content-start gap-6 px-4 py-14 sm:px-6">
                 <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        Comité de lecture de {conference.acronym}
+                    <h1 className="font-display text-4xl font-bold tracking-tight">
+                        {role.title} {conference.acronym}
                     </h1>
-                    <p className="mt-2 text-muted-foreground">
-                        {conference.establishment} vous invite à évaluer des
-                        articles pour{' '}
+                    <p className="mt-4 text-lg text-c-muted">
+                        {conference.establishment} {role.intro}{' '}
                         {`${conference.name ?? conference.acronym} (${dates}).`}
                     </p>
                 </div>
 
                 {invitation.accepted ? (
-                    <p className="rounded-lg bg-muted p-4">
+                    <p className="rounded-xl border border-c-line bg-c-surface p-4">
                         Cette invitation a déjà été acceptée.
                     </p>
-                ) : invitation.matches ? (
-                    <>
-                        <p className="text-sm text-muted-foreground">
-                            Les articles vous seront confiés par le comité. Vous
-                            recevrez un e-mail à chaque nouvel article, et
-                            pourrez les évaluer depuis « Mes évaluations ».
-                        </p>
-                        <div className="flex flex-col gap-3 sm:flex-row">
-                            <Button
-                                disabled={form.processing}
-                                onClick={() =>
-                                    form.post(
-                                        InvitationController.accept.url(token),
-                                    )
-                                }
-                            >
-                                Rejoindre le comité
-                            </Button>
-                            <Button variant="ghost" asChild>
-                                <Link href={dashboard()}>Plus tard</Link>
-                            </Button>
-                        </div>
-                    </>
                 ) : (
-                    <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-                        Cette invitation a été envoyée à{' '}
-                        <strong>{invitation.email}</strong>. Déconnectez-vous,
-                        puis connectez-vous ou créez un compte avec cette
-                        adresse pour l’accepter.
-                    </p>
+                    <>
+                        {invitation.declined ? (
+                            <p className="rounded-xl border border-c-line bg-c-surface p-4">
+                                Votre refus est enregistré et le comité est
+                                prévenu. Vous pouvez encore changer d’avis.
+                            </p>
+                        ) : (
+                            <p>{role.detail}</p>
+                        )}
+
+                        {signedIn && !invitation.matches && (
+                            <p className="rounded-xl border-2 border-c-mark bg-c-surface p-4">
+                                Cette invitation a été envoyée à{' '}
+                                <strong>{invitation.email}</strong>.
+                                Déconnectez-vous, puis utilisez un compte avec
+                                cette adresse pour l’accepter.
+                            </p>
+                        )}
+                        {!signedIn && (
+                            <p className="text-c-muted">
+                                Utilisez un compte avec l’adresse{' '}
+                                <strong className="text-c-ink">
+                                    {invitation.email}
+                                </strong>
+                                .
+                            </p>
+                        )}
+
+                        <div className="flex flex-wrap gap-3">
+                            {answer}
+                            {!invitation.declined && !declining && (
+                                <button
+                                    type="button"
+                                    className="c-button-quiet c-focus"
+                                    onClick={() => setDeclining(true)}
+                                >
+                                    Décliner
+                                </button>
+                            )}
+                        </div>
+
+                        {declining && !invitation.declined && (
+                            <form
+                                noValidate
+                                className="grid gap-4 rounded-xl border border-c-line bg-c-surface p-5"
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    form.post(
+                                        InvitationController.decline.url(token),
+                                        { preserveScroll: true },
+                                    );
+                                }}
+                            >
+                                <CField
+                                    id="reason"
+                                    label="Un mot pour le comité"
+                                    optionalLabel="(facultatif)"
+                                    error={form.errors.reason}
+                                >
+                                    <textarea
+                                        id="reason"
+                                        rows={3}
+                                        maxLength={500}
+                                        className="c-input"
+                                        value={form.data.reason}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'reason',
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </CField>
+                                <button
+                                    type="submit"
+                                    className="c-button c-focus w-full sm:w-fit"
+                                    disabled={form.processing}
+                                >
+                                    Décliner l’invitation
+                                </button>
+                            </form>
+                        )}
+                    </>
                 )}
-            </section>
-        </>
+            </div>
+        </PlatformLayout>
     );
 }

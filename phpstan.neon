@@ -11,3 +11,6 @@ parameters:
         - routes/
 
     level: 7
+
+    # Without it, dates and enums cast in casts() are seen as plain strings.
+    parseModelCastsMethod: true

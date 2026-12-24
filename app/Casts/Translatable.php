@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  * Reading returns the whole map; use HasTranslations::translate() to pick one
  * locale. Writing accepts a map, or a plain string for the current locale.
  *
- * @implements CastsAttributes<array<string, string>, array<string, string>|string|null>
+ * @implements CastsAttributes<array<string, string>, array<string, string|null>|string|null>
  */
 class Translatable implements CastsAttributes
 {

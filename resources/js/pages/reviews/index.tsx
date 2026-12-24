@@ -11,6 +11,7 @@ type Assignment = {
     dueOn: string;
     submittedAt: string | null;
     open: boolean;
+    round: number;
     paper: { number: number; title: string };
     conference: { acronym: string; establishment: string };
 };
@@ -48,6 +49,7 @@ function Row({ review }: { review: Assignment }) {
                     <span className="text-sm text-muted-foreground">
                         {review.conference.acronym} · Article n°{' '}
                         {review.paper.number}
+                        {review.round > 1 && ` · Tour ${review.round}`}
                     </span>
                     <span className="mt-0.5 block font-medium">
                         {review.paper.title}

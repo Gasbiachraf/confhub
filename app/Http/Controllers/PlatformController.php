@@ -53,9 +53,8 @@ class PlatformController extends Controller
      */
     private function present(Collection $conferences): array
     {
-        return $conferences
+        return array_values($conferences
             ->map(fn (Conference $conference) => ConferencePresenter::summary($conference))
-            ->values()
-            ->all();
+            ->all());
     }
 }

@@ -15,6 +15,7 @@ class DatesController extends EditorController
     {
         return $this->page($conference, 'dates', [
             'dates' => [
+                'abstract_deadline' => $conference->abstract_deadline?->toDateString(),
                 'submission_deadline' => $conference->submission_deadline->toDateString(),
                 'notification_date' => $conference->notification_date->toDateString(),
                 'final_version_deadline' => $conference->final_version_deadline->toDateString(),

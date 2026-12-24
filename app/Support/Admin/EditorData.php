@@ -2,6 +2,7 @@
 
 namespace App\Support\Admin;
 
+use App\Enums\RegistrationStatus;
 use App\Enums\SubmissionStatus;
 use App\Models\Conference;
 use Illuminate\Database\Eloquent\Model;
@@ -38,6 +39,9 @@ class EditorData
             'openSubmissions' => $conference->submissions()
                 ->whereIn('status', [SubmissionStatus::Submitted, SubmissionStatus::UnderReview])
                 ->count(),
+            'pendingRegistrations' => $conference->registrations()->where('status', RegistrationStatus::Pending)->count(),
+            // Co-organisers do everything except choosing the team.
+            'canManageTeam' => (bool) request()->user()?->can('manageTeam', $conference),
         ];
     }
 

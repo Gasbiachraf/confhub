@@ -146,6 +146,31 @@ export default function Programme({ days }: { days: ProgrammeDay[] }) {
                                                                 )}
                                                         </ul>
                                                     )}
+                                                    {session.papers.length >
+                                                        0 && (
+                                                        <ol className="mt-3 max-w-[65ch] list-decimal space-y-2 ps-5 marker:text-c-muted">
+                                                            {session.papers.map(
+                                                                (paper) => (
+                                                                    <li
+                                                                        key={
+                                                                            paper.id
+                                                                        }
+                                                                    >
+                                                                        <span className="font-medium">
+                                                                            {
+                                                                                paper.title
+                                                                            }
+                                                                        </span>
+                                                                        <span className="block text-sm text-c-muted">
+                                                                            {
+                                                                                paper.authors
+                                                                            }
+                                                                        </span>
+                                                                    </li>
+                                                                ),
+                                                            )}
+                                                        </ol>
+                                                    )}
                                                     {session.description && (
                                                         <p className="mt-2 max-w-[65ch] text-c-muted">
                                                             {

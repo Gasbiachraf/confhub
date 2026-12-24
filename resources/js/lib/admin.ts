@@ -31,6 +31,9 @@ export function daysBetween(start: string, end: string): string[] {
     return days;
 }
 
+export const pageCount = (pages: number) =>
+    `${pages} page${pages > 1 ? 's' : ''}`;
+
 export function formatAdminDay(
     day: string,
     options: Intl.DateTimeFormatOptions = {

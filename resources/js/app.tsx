@@ -16,7 +16,11 @@ void createInertiaApp({
         switch (true) {
             // Platform pages wrap themselves in PlatformLayout (the landing
             // page needs its header over the hero image).
-            case name === 'welcome' || name.startsWith('platform/'):
+            // They also hold the pages guests reach from an email or a QR code.
+            case name === 'welcome' ||
+                name.startsWith('platform/') ||
+                name.startsWith('certificates/') ||
+                name.startsWith('invitations/'):
                 return null;
             case name.startsWith('admin/editor/'):
                 return [AppLayout, ConferenceEditorLayout];

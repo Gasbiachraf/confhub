@@ -12,6 +12,8 @@ class DateRules
     public static function rules(): array
     {
         return [
+            // Optional: register the abstract first, send the PDF later.
+            'abstract_deadline' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:submission_deadline'],
             'submission_deadline' => ['required', 'date_format:Y-m-d'],
             'notification_date' => ['required', 'date_format:Y-m-d', 'after:submission_deadline'],
             'final_version_deadline' => ['required', 'date_format:Y-m-d', 'after:notification_date'],
@@ -24,6 +26,7 @@ class DateRules
     public static function messages(): array
     {
         return [
+            'abstract_deadline.before_or_equal' => 'Les résumés doivent être attendus avant les articles complets.',
             'notification_date.after' => 'La notification doit venir après la date limite de soumission.',
             'final_version_deadline.after' => 'Le dépôt de la version finale doit venir après la notification.',
             'starts_on.after_or_equal' => 'La conférence doit commencer après le dépôt de la version finale.',
