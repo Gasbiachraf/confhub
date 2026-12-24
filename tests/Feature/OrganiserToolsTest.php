@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\BulkMessage;
 use App\Notifications\ConferenceMail;
 use App\Support\Pdf\PdfPages;
+use App\Support\Spreadsheet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -106,6 +107,31 @@ describe('reviewers', function () {
         // Confirming twice sends nothing more.
         $this->actingAs($admin)->put(tool($conference, 'reviewers/import'));
         expect(ConferenceInvitation::count())->toBe(1);
+    });
+
+    test('reviewers are imported from an Excel file, blank cells included', function () {
+        [$conference, $admin] = cycleConference();
+        $path = Spreadsheet::download('liste', ['Nom', 'Expertise', 'E-mail'], [
+            ['Idrissi', null, 'karim@example.com'],
+            ['Naciri', 'réseaux', 'salma@example.com'],
+        ])->getFile()->getPathname();
+
+        $zip = new ZipArchive;
+        $zip->open($path);
+        expect($zip->getFromName('xl/styles.xml'))->toContain('<b/>');
+        $zip->close();
+
+        $this->actingAs($admin)
+            ->post(tool($conference, 'reviewers/import'), ['file' => UploadedFile::fake()->createWithContent('liste.xlsx', file_get_contents($path))])
+            ->assertSessionHasNoErrors();
+        unlink($path);
+
+        $this->actingAs($admin)->get(tool($conference, 'reviewers'))->assertInertia(fn (Assert $page) => $page
+            ->where('import', fn ($rows) => collect($rows)->map(fn ($row) => [$row['name'], $row['email'], $row['expertise'], $row['state']])->all() === [
+                ['Idrissi', 'karim@example.com', '', 'ready'],
+                ['Naciri', 'salma@example.com', 'réseaux', 'ready'],
+            ])
+            ->etc());
     });
 
     test('a small Excel file that unpacks to too much is refused', function () {

@@ -6,7 +6,7 @@ Laravel 13, Inertia, React, TypeScript, Tailwind CSS 4.
 
 ## Getting started
 
-Requires PHP 8.3+, Composer and Node 22.
+Requires PHP 8.4.1+, Composer and Node 22.
 
 ```bash
 composer setup

@@ -23,9 +23,10 @@ class Spreadsheet
     private const MAX_UNPACKED = 20_000_000;
 
     /**
-     * The rows of the first sheet, as trimmed strings.
+     * The rows of the first sheet, as trimmed strings keyed by column: a blank
+     * cell may be missing, so the positions must not be renumbered.
      *
-     * @return list<list<string>>
+     * @return list<array<int, string>>
      */
     public static function read(UploadedFile $file, int $limit): array
     {
@@ -33,11 +34,11 @@ class Spreadsheet
 
         if (in_array(strtolower($file->getClientOriginalExtension()), ['csv', 'txt'], true)) {
             $head = (string) file_get_contents($path, length: 2000);
-            $options = new CsvOptions;
-            // French Excel saves CSV files with semicolons.
-            $options->FIELD_DELIMITER = substr_count($head, ';') > substr_count($head, ',') ? ';' : ',';
-            $options->ENCODING = mb_check_encoding((string) file_get_contents($path), 'UTF-8') ? 'UTF-8' : 'Windows-1252';
-            $reader = new CsvReader($options);
+            $reader = new CsvReader(new CsvOptions(
+                // French Excel saves CSV files with semicolons.
+                FIELD_DELIMITER: substr_count($head, ';') > substr_count($head, ',') ? ';' : ',',
+                ENCODING: mb_check_encoding((string) file_get_contents($path), 'UTF-8') ? 'UTF-8' : 'Windows-1252',
+            ));
         } else {
             self::refuseOversized($path);
             $reader = new XlsxReader;
@@ -101,7 +102,8 @@ class Spreadsheet
         $path = (string) tempnam(sys_get_temp_dir(), 'export');
         $writer = new Writer;
         $writer->openToFile($path);
-        $writer->addRow(new Row(array_map(fn ($text) => new StringCell($text, null), $headings), (new Style)->setFontBold()));
+        $bold = new Style(fontBold: true);
+        $writer->addRow(new Row(array_map(fn ($text) => new StringCell($text, $bold), $headings)));
 
         foreach ($rows as $row) {
             // Texts are written as texts: a title starting with "=" must

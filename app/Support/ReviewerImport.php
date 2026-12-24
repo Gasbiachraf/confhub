@@ -68,7 +68,7 @@ class ReviewerImport
     }
 
     /**
-     * @param  list<string>  $first
+     * @param  array<int, string>  $first
      * @return array<string, int> Column positions, plus "heading" when the first row holds titles.
      */
     private static function columns(array $first): array
