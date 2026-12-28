@@ -60,14 +60,16 @@ class ConferencePresenter
     }
 
     /**
-     * Which optional pages have something to show. Kept out of summary(),
-     * which the platform's directory calls for every conference.
+     * What the layout of the site needs on every page: which optional pages
+     * have something to show, and the partners. Kept out of summary(), which
+     * the platform's directory calls for every conference.
      *
-     * @return array<string, bool>
+     * @return array<string, mixed>
      */
-    public static function pages(Conference $conference): array
+    public static function layout(Conference $conference): array
     {
         return [
+            'partners' => self::partners($conference),
             'hasSpeakers' => $conference->speakers()->exists(),
             'hasGuidelines' => $conference->min_pages !== null
                 || $conference->max_pages !== null
@@ -181,13 +183,20 @@ class ConferencePresenter
     /** @return Collection<int, covariant array<string, mixed>> */
     public static function specialSessions(Conference $conference): Collection
     {
-        return $conference->specialSessions->map(fn (SpecialSession $session) => [
+        return $conference->specialSessions()->with('slots')->get()->toBase()->map(fn (SpecialSession $session) => [
             'id' => $session->id,
             'title' => $session->translate('title'),
             'description' => $session->translate('description'),
             'chair' => $session->chair,
             'chairAffiliation' => $session->chair_affiliation,
             'contactEmail' => $session->contact_email,
+            'slots' => $session->slots->map(fn (ProgrammeSession $slot) => [
+                'id' => $slot->id,
+                'day' => $slot->day->toDateString(),
+                'startsAt' => substr($slot->starts_at, 0, 5),
+                'endsAt' => substr($slot->ends_at, 0, 5),
+                'location' => $slot->translate('location'),
+            ]),
         ]);
     }
 
@@ -231,6 +240,7 @@ class ConferencePresenter
             'startsAt' => substr($session->starts_at, 0, 5),
             'endsAt' => substr($session->ends_at, 0, 5),
             'type' => $session->type->value,
+            'specialSessionId' => $session->special_session_id,
             'title' => $session->translate('title'),
             'speaker' => $session->speaker,
             'location' => $session->translate('location'),

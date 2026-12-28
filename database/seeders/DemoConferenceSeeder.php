@@ -264,7 +264,7 @@ class DemoConferenceSeeder extends Seeder
             ],
         ]);
 
-        $conference->specialSessions()->create([
+        $special = $conference->specialSessions()->create([
             'title' => ['fr' => 'Intelligence artificielle frugale', 'en' => 'Frugal artificial intelligence'],
             'description' => ['fr' => 'Modèles compacts, apprentissage avec peu de données et coût énergétique du calcul.', 'en' => 'Compact models, learning from little data and the energy cost of computing.'],
             'chair' => 'Dr. Yassine Mansouri',
@@ -273,10 +273,22 @@ class DemoConferenceSeeder extends Seeder
             'position' => 0,
         ]);
 
+        $conference->sessions()->create([
+            'day' => '2027-05-13',
+            'starts_at' => '14:30',
+            'ends_at' => '16:00',
+            'type' => SessionType::Session,
+            'special_session_id' => $special->id,
+            'title' => $special->title,
+            'speaker' => $special->chair,
+            'location' => ['fr' => 'Salle B12', 'en' => 'Room B12'],
+        ]);
+
         $conference->partners()->createMany([
             ['name' => 'Faculté des Sciences et Techniques (démo)', 'kind' => PartnerKind::Organiser, 'position' => 0],
             ['name' => 'Société savante (démo)', 'kind' => PartnerKind::Technical, 'position' => 1],
-            ['name' => 'Entreprise partenaire (démo)', 'kind' => PartnerKind::Sponsor, 'position' => 2],
+            ['name' => 'Laboratoire associé (démo)', 'kind' => PartnerKind::Collaborator, 'position' => 2],
+            ['name' => 'Entreprise partenaire (démo)', 'kind' => PartnerKind::Sponsor, 'position' => 3],
         ]);
     }
 

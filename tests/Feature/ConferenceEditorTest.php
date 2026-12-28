@@ -238,14 +238,14 @@ describe('editing lists', function () {
         ];
 
         $this->actingAs($user)
-            ->put(editorUrl($conference, 'programme'), ['sessions' => [
+            ->put(editorUrl($conference, 'programme'), ['special_sessions' => [], 'sessions' => [
                 $session(['day' => '2027-05-20']),
                 $session(['ends_at' => '08:00']),
             ]])
             ->assertSessionHasErrors(['sessions.0.day', 'sessions.1.ends_at']);
 
         $this->actingAs($user)
-            ->put(editorUrl($conference, 'programme'), ['sessions' => [$session([])]])
+            ->put(editorUrl($conference, 'programme'), ['special_sessions' => [], 'sessions' => [$session([])]])
             ->assertSessionHasNoErrors();
         expect($conference->sessions()->count())->toBe(1);
     });

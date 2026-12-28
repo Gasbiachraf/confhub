@@ -1,13 +1,25 @@
 import { Head } from '@inertiajs/react';
 import { MapPin, UserRound } from 'lucide-react';
 import PageHeading from '@/components/conference/page-heading';
+import SpecialProgramme from '@/components/conference/special-programme';
 import { formatDay, useConference, useT } from '@/lib/conference';
 import { cn } from '@/lib/utils';
-import type { ProgrammeDay } from '@/types/conference';
+import type { ProgrammeDay, SpecialSession } from '@/types/conference';
 
-export default function Programme({ days }: { days: ProgrammeDay[] }) {
+export default function Programme({
+    days,
+    specialSessions,
+}: {
+    days: ProgrammeDay[];
+    specialSessions: SpecialSession[];
+}) {
     const conference = useConference();
     const t = useT();
+    const hasSpecial =
+        specialSessions.length > 0 ||
+        days.some((day) =>
+            day.sessions.some((session) => session.type === 'workshop'),
+        );
 
     return (
         <>
@@ -43,6 +55,16 @@ export default function Programme({ days }: { days: ProgrammeDay[] }) {
                                     </a>
                                 </li>
                             ))}
+                            {hasSpecial && (
+                                <li className="shrink-0">
+                                    <a
+                                        href="#special-sessions"
+                                        className="c-focus flex h-11 items-center rounded-full border border-c-line bg-c-surface px-4 text-sm font-medium hover:border-c-accent-text"
+                                    >
+                                        {t('programme.special')}
+                                    </a>
+                                </li>
+                            )}
                         </ul>
                     </nav>
 
@@ -103,7 +125,9 @@ export default function Programme({ days }: { days: ProgrammeDay[] }) {
                                                             )}
                                                         >
                                                             {t(
-                                                                `session.${session.type}`,
+                                                                session.specialSessionId
+                                                                    ? 'session.special'
+                                                                    : `session.${session.type}`,
                                                             )}
                                                         </p>
                                                     )}
@@ -145,6 +169,17 @@ export default function Programme({ days }: { days: ProgrammeDay[] }) {
                                                                     </li>
                                                                 )}
                                                         </ul>
+                                                    )}
+                                                    {session.specialSessionId && (
+                                                        <a
+                                                            href={`#special-${session.specialSessionId}`}
+                                                            aria-label={`${t('programme.about')}: ${session.title}`}
+                                                            className="c-focus c-link mt-2 inline-block rounded-sm text-sm font-medium"
+                                                        >
+                                                            {t(
+                                                                'programme.about',
+                                                            )}
+                                                        </a>
                                                     )}
                                                     {session.papers.length >
                                                         0 && (
@@ -188,6 +223,13 @@ export default function Programme({ days }: { days: ProgrammeDay[] }) {
                     </div>
                 </>
             )}
+
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+                <SpecialProgramme
+                    specialSessions={specialSessions}
+                    days={days}
+                />
+            </div>
         </>
     );
 }

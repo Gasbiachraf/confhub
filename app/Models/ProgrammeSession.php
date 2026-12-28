@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['day', 'starts_at', 'ends_at', 'type', 'title', 'speaker', 'location', 'description'])]
+#[Fillable(['day', 'starts_at', 'ends_at', 'type', 'title', 'speaker', 'location', 'description', 'special_session_id'])]
 class ProgrammeSession extends Model
 {
     use HasTranslations;
@@ -34,6 +34,16 @@ class ProgrammeSession extends Model
     public function papers(): HasMany
     {
         return $this->hasMany(Submission::class)->orderBy('session_position')->orderBy('number');
+    }
+
+    /**
+     * The special session held in this slot, if any.
+     *
+     * @return BelongsTo<SpecialSession, $this>
+     */
+    public function specialSession(): BelongsTo
+    {
+        return $this->belongsTo(SpecialSession::class);
     }
 
     /** @return BelongsTo<Conference, $this> */

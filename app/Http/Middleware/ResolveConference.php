@@ -50,7 +50,7 @@ class ResolveConference
 
         Inertia::share('conference', fn () => [
             ...ConferencePresenter::summary($conference),
-            ...ConferencePresenter::pages($conference),
+            ...ConferencePresenter::layout($conference),
         ]);
 
         return $next($request);

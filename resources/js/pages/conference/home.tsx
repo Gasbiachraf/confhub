@@ -6,6 +6,9 @@ import KeyDates, {
     nextMilestone,
     useRelativeDay,
 } from '@/components/conference/key-dates';
+import MonumentCard from '@/components/conference/monument-card';
+import { PartnersSection } from '@/components/conference/partners';
+import SpecialSessionDetails from '@/components/conference/special-session-details';
 import Zellige from '@/components/conference/zellige';
 import {
     formatDay,
@@ -17,42 +20,11 @@ import {
 import type {
     Fee,
     KeyDate,
-    Partner,
+    Monument,
     Speaker,
     SpecialSession,
     Topic,
 } from '@/types/conference';
-
-const partnerKinds = ['organiser', 'technical', 'sponsor'] as const;
-
-/** Logos sit on white: most are drawn for it, in dark mode too. */
-function PartnerLogo({ partner }: { partner: Partner }) {
-    const content = partner.image ? (
-        <img
-            src={partner.image}
-            alt={partner.name}
-            loading="lazy"
-            className="max-h-14 max-w-36 object-contain"
-        />
-    ) : (
-        <span className="font-semibold text-[#13222B]">{partner.name}</span>
-    );
-    const box =
-        'flex h-20 min-w-36 items-center justify-center rounded-lg border border-c-line bg-white px-5';
-
-    return partner.website ? (
-        <a
-            href={partner.website}
-            target="_blank"
-            rel="noreferrer"
-            className={`c-focus ${box} hover:border-c-accent-text`}
-        >
-            {content}
-        </a>
-    ) : (
-        <div className={box}>{content}</div>
-    );
-}
 
 export default function Home({
     description,
@@ -62,7 +34,8 @@ export default function Home({
     late,
     speakers,
     specialSessions,
-    partners,
+    cityDescription,
+    monuments,
 }: {
     description: string | null;
     keyDates: KeyDate[];
@@ -72,7 +45,8 @@ export default function Home({
     late: boolean;
     speakers: Speaker[];
     specialSessions: SpecialSession[];
-    partners: Partner[];
+    cityDescription: string | null;
+    monuments: Monument[];
 }) {
     const conference = useConference();
     const t = useT();
@@ -313,6 +287,16 @@ export default function Home({
                             <p className="mt-3 text-c-muted">
                                 {t('home.sessionsIntro')}
                             </p>
+                            {specialSessions.some(
+                                (session) => session.slots.length > 0,
+                            ) && (
+                                <Link
+                                    href={`${conference.path}/programme#special-sessions`}
+                                    className="c-focus c-link mt-3 inline-block rounded-sm font-medium"
+                                >
+                                    {t('home.sessionsLink')}
+                                </Link>
+                            )}
                         </div>
                         <ul>
                             {specialSessions.map((session) => (
@@ -323,35 +307,7 @@ export default function Home({
                                     <p className="text-lg font-semibold">
                                         {session.title}
                                     </p>
-                                    {session.description && (
-                                        <p className="mt-1 max-w-[65ch] text-c-muted">
-                                            {session.description}
-                                        </p>
-                                    )}
-                                    {session.chair && (
-                                        <p className="mt-2 text-sm">
-                                            {t('session.chair', {
-                                                name: [
-                                                    session.chair,
-                                                    session.chairAffiliation,
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(', '),
-                                            })}
-                                            {session.contactEmail && (
-                                                <>
-                                                    {' · '}
-                                                    <a
-                                                        href={`mailto:${session.contactEmail}`}
-                                                        className="c-link c-focus rounded-sm"
-                                                        dir="ltr"
-                                                    >
-                                                        {session.contactEmail}
-                                                    </a>
-                                                </>
-                                            )}
-                                        </p>
-                                    )}
+                                    <SpecialSessionDetails session={session} />
                                 </li>
                             ))}
                         </ul>
@@ -400,43 +356,52 @@ export default function Home({
                     </section>
                 )}
 
-                {partners.length > 0 && (
+                {monuments.length > 0 && (
                     <section
-                        aria-labelledby="partners"
-                        className="grid gap-8 border-t border-c-line py-12 sm:py-16"
+                        aria-labelledby="visit"
+                        className="grid gap-6 border-t border-c-line py-12 sm:py-16"
                     >
-                        <h2
-                            id="partners"
-                            className="font-display text-2xl font-bold sm:text-3xl"
-                        >
-                            {t('home.partners')}
-                        </h2>
-                        {partnerKinds
-                            .map((kind) => ({
-                                kind,
-                                list: partners.filter(
-                                    (partner) => partner.kind === kind,
-                                ),
-                            }))
-                            .filter(({ list }) => list.length > 0)
-                            .map(({ kind, list }) => (
-                                <div key={kind} className="grid gap-3">
-                                    <h3 className="text-c-muted">
-                                        {t(`partner.${kind}`)}
-                                    </h3>
-                                    <ul className="flex flex-wrap gap-3">
-                                        {list.map((partner) => (
-                                            <li key={partner.id}>
-                                                <PartnerLogo
-                                                    partner={partner}
-                                                />
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
+                        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+                            <div>
+                                <h2
+                                    id="visit"
+                                    className="font-display text-2xl font-bold sm:text-3xl"
+                                >
+                                    {conference.city
+                                        ? t('home.visit', {
+                                              city: conference.city,
+                                          })
+                                        : t('city.title')}
+                                </h2>
+                                {cityDescription && (
+                                    <p className="mt-3 max-w-[65ch] text-lg text-c-muted">
+                                        {cityDescription.split(/\n{2,}/)[0]}
+                                    </p>
+                                )}
+                            </div>
+                            <Link
+                                href={`${conference.path}/city`}
+                                className="c-focus c-link rounded-sm font-medium"
+                            >
+                                {t('home.cityLink')}
+                            </Link>
+                        </div>
+                        <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-4">
+                            {monuments.slice(0, 4).map((monument) => (
+                                <li key={monument.id}>
+                                    <MonumentCard
+                                        monument={monument}
+                                        keepPhotoSpace={monuments
+                                            .slice(0, 4)
+                                            .some((other) => other.image)}
+                                    />
+                                </li>
                             ))}
+                        </ul>
                     </section>
                 )}
+
+                <PartnersSection />
             </div>
         </>
     );

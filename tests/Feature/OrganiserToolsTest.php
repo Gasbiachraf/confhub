@@ -309,6 +309,8 @@ describe('programme', function () {
         $this->get($conference->path().'/programme')
             ->assertInertia(fn (Assert $page) => $page->where('days.0.sessions.1.papers.0.authors', fn ($authors) => $authors !== ''));
 
+        expect($built[0]->special_session_id)->toBe($special->id)->and($built[1]->special_session_id)->toBeNull();
+
         $paper = $conference->submissions()->where('number', 1)->sole();
         $this->actingAs($admin)->put(adminSubmissionUrl($conference, $paper, '/session'), ['session_id' => null]);
         expect($paper->fresh()->programme_session_id)->toBeNull();
@@ -408,18 +410,87 @@ test('organiser documents: the template is public, the signature is not', functi
     $this->get($conference->path().'/guidelines')->assertInertia(fn (Assert $page) => $page->component('conference/guidelines')->where('rules.templateName', 'modele.docx'));
 });
 
-test('speakers, special sessions and partners are saved and shown', function () {
+test('speakers, partners and collaborators are saved and shown', function () {
     [$conference, $admin] = cycleConference();
 
     $this->actingAs($admin)->put(tool($conference, 'highlights'), [
         'speakers' => [['name' => 'Pr. X', 'talk_title' => ['fr' => 'Exposé']]],
-        'special_sessions' => [['title' => ['fr' => 'Spéciale'], 'chair' => 'Dr. Y']],
-        'partners' => [['name' => 'IEEE', 'kind' => 'technical', 'website' => 'https://example.com']],
+        'partners' => [
+            ['name' => 'IEEE', 'kind' => 'technical', 'website' => 'https://example.com'],
+            ['name' => 'Laboratoire Z', 'kind' => 'collaborator'],
+        ],
     ])->assertSessionHasNoErrors();
     $this->actingAs($admin)->put(tool($conference, 'highlights'), [
-        'speakers' => [], 'special_sessions' => [], 'partners' => [['name' => 'X', 'kind' => 'technical', 'website' => 'javascript:alert(1)']],
+        'speakers' => [], 'partners' => [['name' => 'X', 'kind' => 'technical', 'website' => 'javascript:alert(1)']],
     ])->assertSessionHasErrors('partners.0.website');
 
-    $this->get($conference->path())->assertInertia(fn (Assert $page) => $page->has('speakers', 1)->has('specialSessions', 1)->has('partners', 1));
+    $this->get($conference->path())->assertInertia(fn (Assert $page) => $page->has('speakers', 1));
     $this->get($conference->path().'/speakers')->assertInertia(fn (Assert $page) => $page->component('conference/speakers')->where('speakers.0.talkTitle', 'Exposé'));
+
+    // Partners are part of the layout, so every page of the site has them.
+    foreach (['', '/fees', '/city', '/programme'] as $path) {
+        $this->get($conference->path().$path)->assertInertia(fn (Assert $page) => $page
+            ->has('conference.partners', 2)
+            ->where('conference.partners.1.kind', 'collaborator'));
+    }
+});
+
+test('special sessions are saved with the programme and placed in it', function () {
+    [$conference, $admin] = cycleConference();
+    $slot = fn (array $overrides = []) => [
+        'day' => '2027-05-13', 'starts_at' => '09:00', 'ends_at' => '10:00', 'type' => 'session', 'title' => ['fr' => 'Créneau'], ...$overrides,
+    ];
+    $save = fn (array $specials, array $slots) => $this->actingAs($admin)->put(tool($conference, 'programme'), [
+        'special_sessions' => $specials, 'sessions' => $slots,
+    ]);
+
+    $save([['title' => ['fr' => '']]], [])->assertSessionHasErrors('special_sessions.0.title.fr');
+    $save([['title' => ['fr' => 'Spéciale'], 'chair' => 'Dr. Y']], [])->assertSessionHasNoErrors();
+    $special = $conference->specialSessions()->sole();
+    $row = ['id' => $special->id, 'title' => ['fr' => 'Spéciale'], 'chair' => 'Dr. Y'];
+
+    $save([$row], [
+        $slot(['special_session_id' => $special->id]),
+        $slot(['special_session_id' => $special->id, 'type' => 'break', 'starts_at' => '10:00', 'ends_at' => '10:30']),
+        $slot(['type' => 'workshop', 'starts_at' => '11:00', 'ends_at' => '12:00']),
+    ])->assertSessionHasNoErrors();
+
+    $this->get($conference->path().'/programme')->assertInertia(fn (Assert $page) => $page
+        ->has('specialSessions', 1)
+        ->where('specialSessions.0.chair', 'Dr. Y')
+        // A break never hosts a special session.
+        ->has('specialSessions.0.slots', 1)
+        ->where('specialSessions.0.slots.0.startsAt', '09:00')
+        ->where('days.0.sessions.0.specialSessionId', $special->id)
+        ->where('days.0.sessions.2.specialSessionId', null));
+
+    // Removing it keeps the slot, as an ordinary session.
+    $kept = $conference->sessions()->first();
+    $save([], [$slot(['id' => $kept->id, 'special_session_id' => $special->id])])->assertSessionHasNoErrors();
+    expect($conference->specialSessions()->count())->toBe(0)
+        ->and($kept->fresh()->special_session_id)->toBeNull();
+});
+
+test('a slot cannot be linked to a special session of another conference', function () {
+    [$conference, $admin] = cycleConference();
+    [$other] = cycleConference();
+    $foreign = $other->specialSessions()->create(['title' => ['fr' => 'Ailleurs']]);
+
+    $this->actingAs($admin)->put(tool($conference, 'programme'), [
+        'special_sessions' => [['id' => $foreign->id, 'title' => ['fr' => 'Détournée']]],
+        'sessions' => [['day' => '2027-05-13', 'starts_at' => '09:00', 'ends_at' => '10:00', 'type' => 'session', 'title' => ['fr' => 'S'], 'special_session_id' => $foreign->id]],
+    ])->assertSessionHasNoErrors();
+
+    expect($conference->sessions()->sole()->special_session_id)->toBeNull()
+        ->and($foreign->fresh()->translate('title', 'fr'))->toBe('Ailleurs');
+});
+
+test('the home page invites to visit the host city', function () {
+    [$conference] = cycleConference(['city_name' => ['fr' => 'Tanger'], 'city_description' => ['fr' => 'Une ville sur le détroit.']]);
+    $conference->monuments()->create(['name' => ['fr' => 'La kasbah']]);
+
+    $this->get($conference->path())->assertInertia(fn (Assert $page) => $page
+        ->where('cityDescription', 'Une ville sur le détroit.')
+        ->has('monuments', 1)
+        ->where('monuments.0.name', 'La kasbah'));
 });

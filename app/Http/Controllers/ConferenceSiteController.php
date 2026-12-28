@@ -30,7 +30,8 @@ class ConferenceSiteController extends Controller
             'late' => FeeCalculator::isLate($conference),
             'speakers' => ConferencePresenter::speakers($conference),
             'specialSessions' => ConferencePresenter::specialSessions($conference),
-            'partners' => ConferencePresenter::partners($conference),
+            'cityDescription' => $conference->translate('city_description'),
+            'monuments' => ConferencePresenter::monuments($conference),
         ]);
     }
 
@@ -63,8 +64,11 @@ class ConferenceSiteController extends Controller
 
     public function programme(): Response
     {
+        $conference = $this->tenant->conference();
+
         return Inertia::render('conference/programme', [
-            'days' => ConferencePresenter::programme($this->tenant->conference()),
+            'days' => ConferencePresenter::programme($conference),
+            'specialSessions' => ConferencePresenter::specialSessions($conference),
         ]);
     }
 

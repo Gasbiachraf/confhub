@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
+import MonumentCard from '@/components/conference/monument-card';
 import PageHeading from '@/components/conference/page-heading';
 import { useConference, useT } from '@/lib/conference';
 import type { Monument } from '@/types/conference';
@@ -57,26 +58,13 @@ export default function City({
                         </h2>
                         <ul className="grid gap-x-10 sm:grid-cols-2">
                             {monuments.map((monument) => (
-                                <li
-                                    key={monument.id}
-                                    className="border-t border-c-line py-5"
-                                >
-                                    {monument.image && (
-                                        <img
-                                            src={monument.image}
-                                            alt=""
-                                            loading="lazy"
-                                            className="mb-4 aspect-[3/2] w-full rounded-lg object-cover"
-                                        />
-                                    )}
-                                    <h3 className="text-xl font-semibold">
-                                        {monument.name}
-                                    </h3>
-                                    {monument.description && (
-                                        <p className="mt-2 text-c-muted">
-                                            {monument.description}
-                                        </p>
-                                    )}
+                                <li key={monument.id}>
+                                    <MonumentCard
+                                        monument={monument}
+                                        keepPhotoSpace={monuments.some(
+                                            (other) => other.image,
+                                        )}
+                                    />
                                 </li>
                             ))}
                         </ul>

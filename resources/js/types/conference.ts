@@ -21,6 +21,7 @@ export type ConferenceSummary = {
     registrationOpen: boolean;
     hasSpeakers: boolean;
     hasGuidelines: boolean;
+    partners: Partner[];
     establishment: { name: string; website: string | null };
 };
 
@@ -82,7 +83,7 @@ export type Speaker = {
 export type Partner = {
     id: number;
     name: string;
-    kind: 'organiser' | 'technical' | 'sponsor';
+    kind: 'organiser' | 'collaborator' | 'technical' | 'sponsor';
     website: string | null;
     image: string | null;
 };
@@ -94,6 +95,14 @@ export type SpecialSession = {
     chair: string | null;
     chairAffiliation: string | null;
     contactEmail: string | null;
+    /** Its places in the programme; empty until it is scheduled. */
+    slots: {
+        id: number;
+        day: string;
+        startsAt: string;
+        endsAt: string;
+        location: string | null;
+    }[];
 };
 
 export type CommitteeMember = {
@@ -115,6 +124,7 @@ export type ProgrammeSession = {
     startsAt: string;
     endsAt: string;
     type: 'ceremony' | 'keynote' | 'session' | 'workshop' | 'break';
+    specialSessionId: number | null;
     title: string;
     speaker: string | null;
     location: string | null;

@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { Menu } from 'lucide-react';
 import { useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
+import { PartnersStrip } from '@/components/conference/partners';
 import {
     Sheet,
     SheetContent,
@@ -263,6 +264,9 @@ export default function ConferenceLayout({
             <main id="content" className="flex-1">
                 {children}
             </main>
+
+            {/* The home page has its own, larger section. */}
+            {currentPath !== conference.path && <PartnersStrip />}
 
             <footer className="mt-16 border-t border-c-line">
                 <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm sm:grid-cols-2 sm:px-6">

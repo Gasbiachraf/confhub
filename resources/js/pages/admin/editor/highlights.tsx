@@ -1,14 +1,12 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
-import type { ReactNode } from 'react';
 import HighlightsController from '@/actions/App/Http/Controllers/Admin/Editor/HighlightsController';
 import ImagesController from '@/actions/App/Http/Controllers/Admin/Editor/ImagesController';
 import EditorForm from '@/components/admin/editor-form';
 import { Field, selectClassName, TextField } from '@/components/admin/field';
 import ImageUpload from '@/components/admin/image-upload';
 import ListRow from '@/components/admin/list-row';
+import ListSection from '@/components/admin/list-section';
 import TranslatableField from '@/components/admin/translatable-field';
-import { Button } from '@/components/ui/button';
 import { move, newRowKey } from '@/lib/admin';
 import type { EditorSummary, FormErrors, Translations } from '@/types/admin';
 import type { Partner } from '@/types/conference';
@@ -22,13 +20,6 @@ type SpeakerRow = Row & {
     bio: Translations;
     image: string | null;
 };
-type SessionRow = Row & {
-    title: Translations;
-    description: Translations;
-    chair: string | null;
-    chair_affiliation: string | null;
-    contact_email: string | null;
-};
 type PartnerRow = Row & {
     name: string;
     website: string | null;
@@ -37,58 +28,20 @@ type PartnerRow = Row & {
 };
 type HighlightsData = {
     speakers: SpeakerRow[];
-    special_sessions: SessionRow[];
     partners: PartnerRow[];
 };
 type Saved<T> = Omit<T, '_key'>[];
 type Highlights = {
     speakers: Saved<SpeakerRow>;
-    special_sessions: Saved<SessionRow>;
     partners: Saved<PartnerRow>;
 };
 
 const partnerKinds: { value: Partner['kind']; label: string }[] = [
     { value: 'organiser', label: 'Organisateur' },
+    { value: 'collaborator', label: 'Collaborateur' },
     { value: 'technical', label: 'Partenaire technique' },
     { value: 'sponsor', label: 'Sponsor' },
 ];
-
-function ListSection({
-    id,
-    title,
-    intro,
-    addLabel,
-    onAdd,
-    children,
-}: {
-    id: string;
-    title: string;
-    intro: string;
-    addLabel: string;
-    onAdd: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <section aria-labelledby={id} className="grid gap-3">
-            <div className="border-b pb-2">
-                <h3 id={id} className="text-base font-semibold">
-                    {title}
-                </h3>
-                <p className="text-sm text-muted-foreground">{intro}</p>
-            </div>
-            <ol className="grid gap-3 empty:hidden">{children}</ol>
-            <Button
-                type="button"
-                variant="outline"
-                className="w-fit"
-                onClick={onAdd}
-            >
-                <Plus className="size-4" aria-hidden="true" />
-                {addLabel}
-            </Button>
-        </section>
-    );
-}
 
 function HighlightsForm({
     editor,
@@ -99,14 +52,14 @@ function HighlightsForm({
 }) {
     const form = useForm<HighlightsData>(initial);
     const errors = form.errors as FormErrors;
-    const { speakers, special_sessions: sessions, partners } = form.data;
+    const { speakers, partners } = form.data;
     const shared = {
         locales: editor.locales,
         mainLocale: editor.defaultLocale,
         errors,
     };
 
-    // One set of list operations for the three lists.
+    // One set of list operations for both lists.
     const list = <K extends keyof HighlightsData>(key: K) => {
         type Item = HighlightsData[K][number];
         const items = form.data[key] as Item[];
@@ -131,7 +84,6 @@ function HighlightsForm({
     };
 
     const speakerList = list('speakers');
-    const sessionList = list('special_sessions');
     const partnerList = list('partners');
 
     const imageReason = (id: number | null) =>
@@ -144,7 +96,7 @@ function HighlightsForm({
     return (
         <EditorForm
             title="Invités et partenaires"
-            description="Conférenciers invités, sessions spéciales et partenaires. Une liste vide n’apparaît pas sur le site."
+            description="Conférenciers invités, partenaires et collaborateurs. Une liste vide n’apparaît pas sur le site."
             isDirty={form.isDirty}
             processing={form.processing}
             errors={errors}
@@ -264,106 +216,9 @@ function HighlightsForm({
             </ListSection>
 
             <ListSection
-                id="special-sessions"
-                title="Sessions spéciales"
-                intro="Les auteurs peuvent rattacher leur article à l’une d’elles en le soumettant."
-                addLabel="Ajouter une session spéciale"
-                onAdd={() =>
-                    sessionList.add({
-                        _key: newRowKey(),
-                        id: null,
-                        title: {},
-                        description: {},
-                        chair: '',
-                        chair_affiliation: '',
-                        contact_email: '',
-                    })
-                }
-            >
-                {sessions.map((session, index) => {
-                    const path = `special_sessions.${index}`;
-
-                    return (
-                        <ListRow
-                            key={session._key}
-                            title={
-                                session.title[editor.defaultLocale] ||
-                                `Session spéciale ${index + 1}`
-                            }
-                            {...sessionList.row(index)}
-                        >
-                            <TranslatableField
-                                {...shared}
-                                id={`${session._key}-title`}
-                                label="Titre"
-                                required
-                                inline
-                                value={session.title}
-                                onChange={(title) =>
-                                    sessionList.update(index, { title })
-                                }
-                                errorKey={`${path}.title`}
-                            />
-                            <TranslatableField
-                                {...shared}
-                                id={`${session._key}-description`}
-                                label="Description"
-                                multiline
-                                value={session.description}
-                                onChange={(description) =>
-                                    sessionList.update(index, { description })
-                                }
-                                errorKey={`${path}.description`}
-                            />
-                            <div className="grid gap-4 sm:grid-cols-3">
-                                <TextField
-                                    id={`${session._key}-chair`}
-                                    label="Responsables"
-                                    optional
-                                    value={session.chair ?? ''}
-                                    error={errors[`${path}.chair`]}
-                                    onChange={(event) =>
-                                        sessionList.update(index, {
-                                            chair: event.target.value,
-                                        })
-                                    }
-                                />
-                                <TextField
-                                    id={`${session._key}-affiliation`}
-                                    label="Affiliation"
-                                    optional
-                                    value={session.chair_affiliation ?? ''}
-                                    error={errors[`${path}.chair_affiliation`]}
-                                    onChange={(event) =>
-                                        sessionList.update(index, {
-                                            chair_affiliation:
-                                                event.target.value,
-                                        })
-                                    }
-                                />
-                                <TextField
-                                    id={`${session._key}-email`}
-                                    label="E-mail de contact"
-                                    type="email"
-                                    optional
-                                    value={session.contact_email ?? ''}
-                                    error={errors[`${path}.contact_email`]}
-                                    onChange={(event) =>
-                                        sessionList.update(index, {
-                                            contact_email: event.target.value,
-                                        })
-                                    }
-                                />
-                            </div>
-                        </ListRow>
-                    );
-                })}
-            </ListSection>
-
-            <ListSection
                 id="partners"
-                title="Partenaires"
-                intro="Leurs logos apparaissent en bas de la page d’accueil."
+                title="Partenaires et collaborateurs"
+                intro="Leurs logos apparaissent sur la page d’accueil et en bas des autres pages."
                 addLabel="Ajouter un partenaire"
                 onAdd={() =>
                     partnerList.add({
@@ -482,7 +337,6 @@ export default function HighlightsPage({
                 editor={editor}
                 initial={{
                     speakers: withKeys(highlights.speakers),
-                    special_sessions: withKeys(highlights.special_sessions),
                     partners: withKeys(highlights.partners),
                 }}
             />

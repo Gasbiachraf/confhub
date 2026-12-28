@@ -89,6 +89,7 @@ class SessionBuilder
                         'starts_at' => self::clock($cursor),
                         'ends_at' => self::clock($cursor + $length),
                         'type' => SessionType::Session,
+                        'special_session_id' => $chunk->first()->special_session_id,
                         'title' => self::title($conference, $chunk->first(), $index + 1, $chunks->count()),
                     ]);
 
